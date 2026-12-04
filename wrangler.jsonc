@@ -1,9 +1,0 @@
-{
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "my-ai-assistant",
-  "main": "worker.js",
-  "compatibility_date": "2026-12-01",
-  "vars": {
-    "SUPABASE_URL": "https://taxccodqdwzjcahqxeul.supabase.co"
-  }
-}

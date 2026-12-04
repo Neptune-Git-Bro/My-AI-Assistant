@@ -90,13 +90,7 @@ async function handlePaystackWebhook(request, env) {
 
       const filterQuery = userId
         ? `id=eq.${encodeURIComponent(userId)}`
-        : `email=eq.${encodeURIComponent(customerEmail)}`;
-
-      await fetch(`${env.SUPABASE_URL}/rest/v1/neptune_profiles?${filterQuery}`, {
-        method: "PATCH",
-        headers: {
-          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-          Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+        : `email=eq.${encodeURIComponent(customerEmail)}`;  await fetch(`${env.SUPABASE_URL}/rest/v1/neptune_profiles?${filterQuery}`, { method: "PATCH", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
           "Content-Type": "application/json",
           Prefer: "return=minimal",
         },
@@ -127,10 +121,7 @@ async function handleGenerate(request, env) {
     // Verify User & Tier for Pro Modes (image, music, video, gif)
     let userProfile = null;
     if (token) {
-      const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
-        headers: {
-          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-          Authorization: `Bearer ${token}`,
+      const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${token}`,
         },
       });
       if (userRes.ok) {
@@ -140,49 +131,7 @@ async function handleGenerate(request, env) {
           {
             headers: {
               apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-              Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-            },
-          }
-        );
-        if (profRes.ok) {
-          const rows = await profRes.json();
-          userProfile = rows[0] || null;
-        }
-      }
-    }
-
-    const isProMode = ["image", "music", "video", "gif"].includes(mode);
-    const hasActivePro =
-      userProfile &&
-      userProfile.tier === "pro" &&
-      (!userProfile.pro_expires_at || new Date(userProfile.pro_expires_at) > new Date());
-
-    if (isProMode && !hasActivePro) {
-      return jsonResponse(
-        {
-          error: "Pro subscription required for Image, Music, Video, and GIF generation.",
-          requiresPro: true,
-        },
-        403
-      );
-    }
-
-    // MODE 1: TEXT CHAT (GEMINI)
-    if (mode === "chat") {
-      if (!env.GEMINI_API_KEY) {
-        return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare." }, 500);
-      }
-
-      const contents = [
-        ...history.slice(-10).map((m) => ({
-          role: m.role === "user" ? "user" : "model",
-          parts: [{ text: m.text }],
-        })),
-        { role: "user", parts: [{ text: prompt }] },
-      ];
-
-      const geminiRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
+              Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, }, } ); if (profRes.ok) { const rows = await profRes.json(); userProfile = rows[0] \vert{}\vert{} null; } } }  const isProMode = ["image", "music", "video", "gif"].includes(mode); const hasActivePro = userProfile && userProfile.tier === "pro" && (!userProfile.pro_expires_at \vert{}\vert{} new Date(userProfile.pro_expires_at) > new Date());  if (isProMode && !hasActivePro) { return jsonResponse( { error: "Pro subscription required for Image, Music, Video, and GIF generation.", requiresPro: true, }, 403 ); }  // MODE 1: TEXT CHAT (GEMINI) if (mode === "chat") { if (!env.GEMINI_API_KEY) { return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare." }, 500); }  const contents = [ ...history.slice(-10).map((m) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }], })), { role: "user", parts: [{ text: prompt }] }, ];  const geminiRes = await fetch( `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -238,30 +187,7 @@ async function handleGenerate(request, env) {
     const startRes = await fetch(modelEndpoint, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${env.REPLICATE_API_TOKEN}`,
-        "Content-Type": "application/json",
-        Prefer: "wait=55",
-      },
-      body: JSON.stringify({ input: replicateInput }),
-    });
-
-    const prediction = await startRes.json();
-    if (!startRes.ok) {
-      return jsonResponse(
-        { error: prediction.detail || "Media generation failed to start." },
-        500
-      );
-    }
-
-    let finalPred = prediction;
-    let attempts = 0;
-    while (
-      (finalPred.status === "starting" || finalPred.status === "processing") &&
-      attempts < 15
-    ) {
-      await new Promise((r) => setTimeout(r, 2500));
-      const pollRes = await fetch(finalPred.urls.get, {
-        headers: { Authorization: `Bearer ${env.REPLICATE_API_TOKEN}` },
+        Authorization: `Bearer ${env.REPLICATE_API_TOKEN}`, "Content-Type": "application/json", Prefer: "wait=55", }, body: JSON.stringify({ input: replicateInput }), });  const prediction = await startRes.json(); if (!startRes.ok) { return jsonResponse( { error: prediction.detail \vert{}\vert{} "Media generation failed to start." }, 500 ); }  let finalPred = prediction; let attempts = 0; while ( (finalPred.status === "starting" \vert{}\vert{} finalPred.status === "processing") && attempts < 15 ) { await new Promise((r) => setTimeout(r, 2500)); const pollRes = await fetch(finalPred.urls.get, { headers: { Authorization: `Bearer ${env.REPLICATE_API_TOKEN}` },
       });
       finalPred = await pollRes.json();
       attempts++;

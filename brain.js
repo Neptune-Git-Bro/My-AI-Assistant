@@ -61,8 +61,8 @@ ${this.memories.length ? this.memories.map(m => `- ${m}`).join("\n") : "- None s
       parts: [{ text: userText }]
     });
 
-    // Automatically falls back to gemini-2.5-flash if 3.5-flash-lite is overloaded
-    const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+    // Falls back automatically if the primary model experiences high demand
+    const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.1-flash-lite"];
 
     for (const model of models) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${API_KEY}`;
@@ -101,7 +101,7 @@ ${this.memories.length ? this.memories.map(m => `- ${m}`).join("\n") : "- None s
   }
 }
 
-const assistant = new PersonalAssistant("Atlas");
+const assistant = new PersonalAssistant("Neptune");
 const chatBox = document.getElementById("chat-box");
 const statsBox = document.getElementById("stats");
 

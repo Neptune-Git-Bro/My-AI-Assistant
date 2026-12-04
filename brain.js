@@ -1,4 +1,4 @@
-const API_KEY = "AQ.Ab8RN6IyImhZbGKUIoptbWaWWShNgiZr56GwQxlQb082zr0acg";
+";
 
 class PersonalAssistant {
   constructor(name) {

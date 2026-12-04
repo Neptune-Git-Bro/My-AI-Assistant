@@ -24,13 +24,11 @@ class PersonalAssistant {
     }));
   }
 
-  // Teach the assistant a new permanent rule
   addRule(newRule) {
     this.rules.push(newRule);
     this.save();
   }
 
-  // Teach the assistant a fact about your work or preferences
   remember(fact) {
     this.memories.push(fact);
     this.save();
@@ -46,7 +44,6 @@ ${this.memories.length ? this.memories.map(m => `- ${m}`).join("\n") : "- None s
   }
 
   async askGemini(userText) {
-    // Built-in training commands you can type in the chat box
     if (userText.toLowerCase().startsWith("rule:")) {
       const rule = userText.slice(5).trim();
       this.addRule(rule);
@@ -59,41 +56,48 @@ ${this.memories.length ? this.memories.map(m => `- ${m}`).join("\n") : "- None s
       return `Saved to memory: "${fact}"`;
     }
 
-    // Add user message to short-term conversation history
     this.chatHistory.push({
       role: "user",
       parts: [{ text: userText }]
     });
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${API_KEY}`;
+    // Automatically falls back to gemini-2.5-flash if 3.5-flash-lite is overloaded
+    const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
 
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: this.buildSystemPrompt() }]
-          },
-          contents: this.chatHistory
-        })
-      });
+    for (const model of models) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${API_KEY}`;
+      try {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: this.buildSystemPrompt() }]
+            },
+            contents: this.chatHistory
+          })
+        });
 
-      const data = await response.json();
-      if (data.error) throw new Error(data.error.message);
+        const data = await response.json();
+        if (data.error) {
+          if (data.error.message.toLowerCase().includes("high demand")) continue;
+          throw new Error(data.error.message);
+        }
 
-      const reply = data.candidates[0].content.parts[0].text;
+        const reply = data.candidates[0].content.parts[0].text;
+        this.chatHistory.push({
+          role: "model",
+          parts: [{ text: reply }]
+        });
 
-      // Save AI reply so it remembers the ongoing conversation
-      this.chatHistory.push({
-        role: "model",
-        parts: [{ text: reply }]
-      });
-
-      return reply;
-    } catch (err) {
-      return `Error: ${err.message}. Check your API key in brain.js.`;
+        return reply;
+      } catch (err) {
+        if (model === models[models.length - 1]) {
+          return `Error: ${err.message}. Check your API key in brain.js.`;
+        }
+      }
     }
+    return "Servers are busy right now. Tap Send again in a moment.";
   }
 }
 
@@ -137,4 +141,3 @@ addMessage(
   "Ready. Type 'rule: ...' to train how I behave, 'remember: ...' to save project info, or just ask me to work.",
   true
 );
-

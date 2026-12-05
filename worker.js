@@ -14,7 +14,14 @@ const CONFIG = {
   PRO_DAYS: 30, // days of Pro per payment
   PRO_PRICE_KOBO: 200000, // 2,000 naira, in kobo (Paystack uses kobo)
   COSTS: { image: 1, gif: 2, music: 2, video: 6 }, // credits per generation
-  GEMINI_MODEL: "gemini-3.5-flash-lite",
+  GEMINI_MODEL: "gemini-3.5-flash-lite", // everyday chat, reads images, PDFs and audio
+  GEMINI_THINK_MODEL: "gemini-3.8-flash", // used when "Think harder" is on
+  GEMINI_TTS_MODEL: "gemini-3.1-flash-tts-preview", // natural voice replies
+  TTS_VOICE: "Kore",
+  VOICE_LIMIT_FREE: 25, // Gemini voice requests per day, free accounts
+  VOICE_LIMIT_PRO: 300, // per day, Pro and trial
+  MAX_ATTACH_CHARS: 18000000, // total size of photos and files sent with one message
+  MAX_AUDIO_CHARS: 6000000, // about 2 minutes of speech
 };
 
 // Publishable key of the SAME Supabase project as your SUPABASE_URL secret.
@@ -40,6 +47,9 @@ export default {
     if (path === "/api/me" && request.method === "GET") return handleMe(request, env);
     if (path === "/api/trial" && request.method === "POST") return handleTrial(request, env);
     if (path === "/api/generate" && request.method === "POST") return handleGenerate(request, env);
+    if (path === "/api/transcribe" && request.method === "POST") return handleTranscribe(request, env);
+    if (path === "/api/tts" && request.method === "POST") return handleTts(request, env);
+    if (path === "/api/voice" && request.method === "POST") return handleVoice(request, env);
 
     // Everything else is served from /public by the assets binding.
     return new Response("Not found", { status: 404 });
@@ -320,7 +330,16 @@ async function handleGenerate(request, env) {
     if (!prompt) return jsonResponse({ error: "Prompt cannot be empty." }, 400);
     if (prompt.length > 4000) return jsonResponse({ error: "Prompt is too long. Keep it under 4,000 characters." }, 400);
 
-    if (mode === "chat") return handleChat(env, prompt, history);
+    if (mode === "chat") {
+      return handleChat(env, {
+        prompt,
+        history,
+        attachments: Array.isArray(body.attachments) ? body.attachments : [],
+        search: !!body.search,
+        think: !!body.think,
+        voice: !!body.voice,
+      });
+    }
 
     const cost = CONFIG.COSTS[mode];
     if (!cost) return jsonResponse({ error: "Unknown mode." }, 400);
@@ -379,51 +398,292 @@ async function handleGenerate(request, env) {
   }
 }
 
+// ---- Gemini helpers -----------------------------------------------------------
+const CHAT_SYSTEM =
+  "You are Neptune, a sharp, helpful, and direct multi-modal AI assistant. Format responses cleanly with Markdown.";
+const VOICE_SYSTEM =
+  "You are Neptune in a spoken conversation. Reply in one to four short, natural sentences. " +
+  "Use plain spoken language: no markdown, no lists, no emojis and no code blocks. " +
+  "Answer in the language the user speaks.";
+
+async function safeJson(request) {
+  try {
+    return await request.json();
+  } catch (err) {
+    return {};
+  }
+}
+
+async function callGemini(env, model, body) {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      body: JSON.stringify(body),
+    }
+  );
+  let data = null;
+  try {
+    data = await res.json();
+  } catch (err) {
+    data = null;
+  }
+  if (!res.ok) {
+    return { ok: false, status: res.status, error: (data && data.error && data.error.message) || "Gemini request failed." };
+  }
+  return { ok: true, data };
+}
+
+function candidateParts(data) {
+  const c = data && data.candidates && data.candidates[0];
+  return (c && c.content && c.content.parts) || [];
+}
+
+function extractText(data) {
+  return candidateParts(data)
+    .map((p) => p.text || "")
+    .join("")
+    .trim();
+}
+
+function buildHistory(history) {
+  return history
+    .slice(-10)
+    .filter((m) => m && typeof m.text === "string" && m.text.trim())
+    .map((m) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text.slice(0, 4000) }] }));
+}
+
+function startWithUser(contents) {
+  while (contents.length && contents[0].role !== "user") contents.shift();
+  return contents;
+}
+
+function parseJsonLoose(text) {
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    /* fall through */
+  }
+  const match = /\{[\s\S]*\}/.exec(text || "");
+  if (match) {
+    try {
+      return JSON.parse(match[0]);
+    } catch (err) {
+      /* fall through */
+    }
+  }
+  return { heard: "", reply: String(text || "").trim() };
+}
+
 // ---- Chat (Gemini) ----------------------------------------------------------
-async function handleChat(env, prompt, history) {
+async function handleChat(env, opts) {
   if (!env.GEMINI_API_KEY) {
     return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare." }, 500);
   }
 
-  const contents = [
-    ...history
-      .slice(-10)
-      .filter((m) => m && typeof m.text === "string" && m.text.trim())
-      .map((m) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] })),
-    { role: "user", parts: [{ text: prompt }] },
-  ];
-  while (contents.length && contents[0].role !== "user") contents.shift();
-
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${CONFIG.GEMINI_MODEL}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [
-            {
-              text: "You are Neptune, a sharp, helpful, and direct multi-modal AI assistant. Format responses cleanly with Markdown.",
-            },
-          ],
-        },
-        contents,
-      }),
+  const attachments = opts.attachments.slice(0, 6);
+  let total = 0;
+  const parts = [];
+  for (const a of attachments) {
+    if (a && typeof a.text === "string") {
+      total += a.text.length;
+      parts.push({ text: `File "${String(a.name || "file").slice(0, 120)}":\n${a.text.slice(0, 60000)}` });
+    } else if (a && typeof a.data === "string" && typeof a.mime === "string") {
+      if (!/^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf)$/.test(a.mime)) continue;
+      total += a.data.length;
+      parts.push({ inlineData: { mimeType: a.mime, data: a.data } });
     }
-  );
-
-  const data = await res.json();
-  if (!res.ok) {
-    return jsonResponse({ error: (data.error && data.error.message) || "Gemini request failed." }, 500);
   }
+  if (total > CONFIG.MAX_ATTACH_CHARS) {
+    return jsonResponse({ error: "Those files are too large. Try fewer or smaller ones." }, 413);
+  }
+  parts.push({ text: opts.prompt });
 
-  const parts =
-    data.candidates &&
-    data.candidates[0] &&
-    data.candidates[0].content &&
-    data.candidates[0].content.parts;
-  const reply = (parts && parts[0] && parts[0].text) || "No response generated.";
-  return jsonResponse({ type: "text", text: reply });
+  const contents = startWithUser([...buildHistory(opts.history), { role: "user", parts }]);
+  let system = opts.voice ? `${CHAT_SYSTEM}\n${VOICE_SYSTEM}` : CHAT_SYSTEM;
+  if (opts.think) system += " Think carefully and work through the problem step by step before answering.";
+  const base = { systemInstruction: { parts: [{ text: system }] }, contents };
+  const model = opts.think ? CONFIG.GEMINI_THINK_MODEL : CONFIG.GEMINI_MODEL;
+
+  let notice = "";
+  let result = await callGemini(env, model, opts.search ? { ...base, tools: [{ google_search: {} }] } : base);
+
+  if (!result.ok && opts.search) {
+    notice = "Web search is not available on the current Google AI plan, so this answer comes from the model alone.";
+    result = await callGemini(env, model, base);
+  }
+  if (!result.ok && opts.think) {
+    notice = notice || "Think harder was unavailable, so this used the standard model.";
+    result = await callGemini(env, CONFIG.GEMINI_MODEL, base);
+  }
+  if (!result.ok) return jsonResponse({ error: result.error }, 500);
+
+  const text = extractText(result.data) || "No response generated.";
+  const meta = result.data.candidates && result.data.candidates[0] && result.data.candidates[0].groundingMetadata;
+  const seen = new Set();
+  const sources = ((meta && meta.groundingChunks) || [])
+    .map((c) => c && c.web)
+    .filter((w) => w && w.uri && !seen.has(w.uri) && seen.add(w.uri))
+    .slice(0, 5)
+    .map((w) => ({ title: w.title || w.uri, uri: w.uri }));
+
+  return jsonResponse({ type: "text", text, sources, notice });
+}
+
+// ---- Voice (Gemini audio in, natural voice out) ---------------------------------
+async function voiceGate(request, env) {
+  const user = await getUser(request, env);
+  if (!user) {
+    return { response: jsonResponse({ error: "Sign in to use Gemini voice.", requiresAuth: true, fallback: true }, 401) };
+  }
+  const profile = await ensureProfile(env, user);
+  if (!profile) {
+    return { response: jsonResponse({ error: "Your account is not set up yet. Try again shortly.", fallback: true }, 500) };
+  }
+  const access = describeAccess(profile);
+  const limit = access.unlimited ? CONFIG.VOICE_LIMIT_PRO : CONFIG.VOICE_LIMIT_FREE;
+  const used = await rpc(env, "neptune_use_voice", { uid: user.id, daily_limit: limit });
+  if (!used.ok) {
+    return {
+      response: jsonResponse(
+        { error: "Voice is not set up yet. Run the SQL setup in Supabase.", fallback: true },
+        500
+      ),
+    };
+  }
+  if (used.value === null || used.value === undefined) {
+    return {
+      response: jsonResponse(
+        {
+          error: `You have used today's ${limit} voice requests. Using the phone voice instead.`,
+          fallback: true,
+          limitReached: true,
+        },
+        429
+      ),
+    };
+  }
+  return { user, access, remaining: used.value };
+}
+
+async function synthesize(env, text) {
+  const clean = String(text).replace(/\s+/g, " ").trim().slice(0, 1600);
+  if (!clean) return { ok: false, error: "Nothing to read." };
+
+  const result = await callGemini(env, CONFIG.GEMINI_TTS_MODEL, {
+    contents: [{ parts: [{ text: `Say in a warm, natural, friendly voice: ${clean}` }] }],
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: CONFIG.TTS_VOICE } } },
+    },
+  });
+  if (!result.ok) return { ok: false, error: result.error };
+
+  const inline = candidateParts(result.data)
+    .map((p) => p.inlineData || p.inline_data)
+    .find(Boolean);
+  if (!inline || !inline.data) return { ok: false, error: "No audio returned." };
+
+  const match = /rate=(\d+)/.exec(inline.mimeType || inline.mime_type || "");
+  return { ok: true, data: inline.data, rate: match ? Number(match[1]) : 24000 };
+}
+
+async function handleTranscribe(request, env) {
+  if (!env.GEMINI_API_KEY) {
+    return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare." }, 500);
+  }
+  const body = await safeJson(request);
+  const audio = typeof body.audio === "string" ? body.audio : "";
+  if (!audio || audio.length > CONFIG.MAX_AUDIO_CHARS) {
+    return jsonResponse({ error: "No usable audio received." }, 400);
+  }
+  const gate = await voiceGate(request, env);
+  if (gate.response) return gate.response;
+
+  const result = await callGemini(env, CONFIG.GEMINI_MODEL, {
+    contents: [
+      {
+        role: "user",
+        parts: [
+          { inlineData: { mimeType: body.mime || "audio/wav", data: audio } },
+          {
+            text: "Transcribe this audio exactly as spoken. Return only the transcript text and nothing else. If there is no speech, return an empty string.",
+          },
+        ],
+      },
+    ],
+  });
+  if (!result.ok) return jsonResponse({ error: result.error }, 500);
+  return jsonResponse({ text: extractText(result.data), remaining: gate.remaining });
+}
+
+async function handleTts(request, env) {
+  if (!env.GEMINI_API_KEY) {
+    return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare.", fallback: true }, 500);
+  }
+  const body = await safeJson(request);
+  const text = typeof body.text === "string" ? body.text.trim() : "";
+  if (!text) return jsonResponse({ error: "Nothing to read." }, 400);
+
+  const gate = await voiceGate(request, env);
+  if (gate.response) return gate.response;
+
+  const speech = await synthesize(env, text);
+  if (!speech.ok) {
+    return jsonResponse(
+      { error: "Natural voice is unavailable right now. Using the phone voice.", fallback: true, detail: speech.error },
+      502
+    );
+  }
+  return jsonResponse({ audio: { data: speech.data, rate: speech.rate }, remaining: gate.remaining });
+}
+
+async function handleVoice(request, env) {
+  if (!env.GEMINI_API_KEY) {
+    return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare.", fallback: true }, 500);
+  }
+  const body = await safeJson(request);
+  const audio = typeof body.audio === "string" ? body.audio : "";
+  if (!audio || audio.length > CONFIG.MAX_AUDIO_CHARS) {
+    return jsonResponse({ error: "No usable audio received." }, 400);
+  }
+  const gate = await voiceGate(request, env);
+  if (gate.response) return gate.response;
+
+  const contents = startWithUser([
+    ...buildHistory(Array.isArray(body.history) ? body.history : []),
+    {
+      role: "user",
+      parts: [
+        { inlineData: { mimeType: body.mime || "audio/wav", data: audio } },
+        {
+          text: 'Respond with JSON only, in exactly this shape: {"heard":"<what the user said, transcribed>","reply":"<your spoken reply>"}. If there is no speech, use empty strings.',
+        },
+      ],
+    },
+  ]);
+
+  const result = await callGemini(env, CONFIG.GEMINI_MODEL, {
+    systemInstruction: { parts: [{ text: VOICE_SYSTEM }] },
+    contents,
+    generationConfig: { responseMimeType: "application/json" },
+  });
+  if (!result.ok) return jsonResponse({ error: result.error, fallback: true }, 500);
+
+  const parsed = parseJsonLoose(extractText(result.data));
+  const heard = String(parsed.heard || "").trim();
+  const reply = String(parsed.reply || "").trim();
+  if (!heard && !reply) return jsonResponse({ noSpeech: true, remaining: gate.remaining });
+
+  const speech = reply ? await synthesize(env, reply) : { ok: false, error: "No reply." };
+  return jsonResponse({
+    heard,
+    reply,
+    audio: speech.ok ? { data: speech.data, rate: speech.rate } : null,
+    ttsError: speech.ok ? undefined : speech.error,
+    remaining: gate.remaining,
+  });
 }
 
 // ---- Media (Replicate) --------------------------------------------------------

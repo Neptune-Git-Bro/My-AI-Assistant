@@ -1,8 +1,10 @@
 {
   "name": "my-ai-assistant",
   "main": "worker.js",
-  "compatibility_date": "2025-09-01",
+  "compatibility_date": "2026-12-05",
   "assets": {
-    "directory": "./public"
+    "directory": "./public",
+    "binding": "ASSETS"
   }
 }
+

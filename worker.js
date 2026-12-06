@@ -85,24 +85,35 @@ function publicConfig() {
   };
 }
 
-async function getUser(request, env) {
+function supabaseBase(env) {
+  return String(env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+}
+
+async function checkUser(request, env) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  if (!token) return null;
+  if (!token) return { user: null, reason: "missing_bearer_token" };
+  const baseUrl = supabaseBase(env);
+  if (!baseUrl) return { user: null, reason: "missing_supabase_url" };
   try {
-    const res = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+    const res = await fetch(`${baseUrl}/auth/v1/user`, {
       headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) return null;
+    if (!res.ok) return { user: null, reason: `supabase_auth_http_${res.status}` };
     const user = await res.json();
-    return user && user.id ? user : null;
+    return user && user.id ? { user, reason: null } : { user: null, reason: "supabase_user_missing_id" };
   } catch (err) {
-    return null;
+    return { user: null, reason: "supabase_auth_network_error" };
   }
+}
+
+async function getUser(request, env) {
+  const result = await checkUser(request, env);
+  return result.user;
 }
 
 // Loads the user's Neptune profile, creating it (with starting credits) on first use.
 async function ensureProfile(env, user) {
-  const base = `${env.SUPABASE_URL}/rest/v1/neptune_profiles`;
+  const base = `${supabaseBase(env)}/rest/v1/neptune_profiles`;
   const read = async () => {
     const res = await fetch(`${base}?id=eq.${user.id}&select=*`, { headers: serviceHeaders(env) });
     if (!res.ok) return null;
@@ -146,7 +157,7 @@ function describeAccess(profile) {
 }
 
 async function rpc(env, fn, args) {
-  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+  const res = await fetch(`${supabaseBase(env)}/rest/v1/rpc/${fn}`, {
     method: "POST",
     headers: serviceHeaders(env),
     body: JSON.stringify(args),
@@ -197,7 +208,7 @@ async function handleTrial(request, env) {
 
   const endsAt = new Date(Date.now() + CONFIG.TRIAL_DAYS * DAY_MS).toISOString();
   const res = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/neptune_profiles?id=eq.${user.id}&trial_used=eq.false`,
+    `${supabaseBase(env)}/rest/v1/neptune_profiles?id=eq.${user.id}&trial_used=eq.false`,
     {
       method: "PATCH",
       headers: serviceHeaders(env, { Prefer: "return=representation" }),
@@ -263,7 +274,7 @@ async function handlePaystackWebhook(request, env) {
     const reference = data.reference;
     if (!userId && !email) return new Response("Ignored: no user", { status: 200 });
 
-    const base = `${env.SUPABASE_URL}/rest/v1/neptune_profiles`;
+    const base = `${supabaseBase(env)}/rest/v1/neptune_profiles`;
     const filter = userId
       ? `id=eq.${encodeURIComponent(userId)}`
       : `email=eq.${encodeURIComponent(email)}`;
@@ -536,9 +547,10 @@ async function handleChat(env, opts) {
 
 // ---- Voice (Gemini audio in, natural voice out) ---------------------------------
 async function voiceGate(request, env) {
-  const user = await getUser(request, env);
+  const auth = await checkUser(request, env);
+  const user = auth.user;
   if (!user) {
-    return { response: jsonResponse({ error: "Sign in to use Neptune voice.", requiresAuth: true, fallback: true }, 401) };
+    return { response: jsonResponse({ error: "Neptune could not verify your sign-in for voice. Refresh the page and try again.", requiresAuth: true, fallback: true, authReason: auth.reason }, 401) };
   }
   const profile = await ensureProfile(env, user);
   if (!profile) {
@@ -705,12 +717,12 @@ async function handleDeleteAccount(request, env) {
   if (!user) return jsonResponse({ error: "Not signed in." }, 401);
 
   try {
-    await fetch(`${env.SUPABASE_URL}/rest/v1/neptune_profiles?id=eq.${encodeURIComponent(user.id)}`, {
+    await fetch(`${supabaseBase(env)}/rest/v1/neptune_profiles?id=eq.${encodeURIComponent(user.id)}`, {
       method: "DELETE",
       headers: serviceHeaders(env),
     });
 
-    const delAuth = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(user.id)}`, {
+    const delAuth = await fetch(`${supabaseBase(env)}/auth/v1/admin/users/${encodeURIComponent(user.id)}`, {
       method: "DELETE",
       headers: serviceHeaders(env),
     });

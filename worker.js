@@ -17,7 +17,7 @@ const CONFIG = {
   GEMINI_MODEL: "gemini-3.5-flash-lite", // everyday chat, reads images, PDFs and audio
   GEMINI_THINK_MODEL: "gemini-3.8-flash", // used when "Think harder" is on
   GEMINI_TTS_MODEL: "gemini-3.1-flash-tts-preview", // natural voice replies
-  TTS_VOICE: "Kore",
+  TTS_VOICE: "Achird", // soft-spoken, gentle male voice
   VOICE_LIMIT_FREE: 25, // Gemini voice requests per day, free accounts
   VOICE_LIMIT_PRO: 300, // per day, Pro and trial
   MAX_ATTACH_CHARS: 18000000, // total size of photos and files sent with one message
@@ -575,7 +575,7 @@ async function synthesize(env, text) {
   if (!clean) return { ok: false, error: "Nothing to read." };
 
   const result = await callGemini(env, CONFIG.GEMINI_TTS_MODEL, {
-    contents: [{ parts: [{ text: `Say in a warm, natural, friendly voice: ${clean}` }] }],
+    contents: [{ parts: [{ text: `Say in a calm, soft-spoken, gentle voice at an unhurried pace: ${clean}` }] }],
     generationConfig: {
       responseModalities: ["AUDIO"],
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: CONFIG.TTS_VOICE } } },

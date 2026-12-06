@@ -17,7 +17,7 @@ const CONFIG = {
   GEMINI_MODEL: "gemini-3.5-flash-lite", // everyday chat, reads images, PDFs and audio
   GEMINI_THINK_MODEL: "gemini-3.8-flash", // used when "Think harder" is on
   GEMINI_TTS_MODEL: "gemini-3.1-flash-tts-preview", // natural voice replies
-  TTS_VOICE: "Achird", // soft-spoken, gentle male voice
+  TTS_VOICE: "Achird", // default voice; request can select any supported prebuilt voice
   VOICE_LIMIT_FREE: 25, // Gemini voice requests per day, free accounts
   VOICE_LIMIT_PRO: 300, // per day, Pro and trial
   MAX_ATTACH_CHARS: 18000000, // total size of photos and files sent with one message
@@ -570,7 +570,15 @@ async function voiceGate(request, env) {
   return { user, access, remaining: used.value };
 }
 
-async function synthesize(env, text) {
+const TTS_VOICES = new Set([
+  "Achernar", "Achird", "Algenib", "Algieba", "Alnilam", "Aoede", "Autonoe",
+  "Callirrhoe", "Charon", "Despina", "Enceladus", "Erinome", "Fenrir", "Gacrux",
+  "Iapetus", "Kore", "Laomedeia", "Leda", "Orus", "Puck", "Pulcherrima",
+  "Rasalgethi", "Sadachbia", "Sadaltager", "Schedar", "Sulafat", "Umbriel",
+  "Vindemiatrix", "Zephyr", "Zubenelgenubi",
+]);
+
+async function synthesize(env, text, requestedVoice) {
   const clean = String(text).replace(/\s+/g, " ").trim().slice(0, 1600);
   if (!clean) return { ok: false, error: "Nothing to read." };
 
@@ -578,7 +586,7 @@ async function synthesize(env, text) {
     contents: [{ parts: [{ text: `Say in a calm, soft-spoken, gentle voice at an unhurried pace: ${clean}` }] }],
     generationConfig: {
       responseModalities: ["AUDIO"],
-      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Charon" } } },
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: TTS_VOICES.has(requestedVoice) ? requestedVoice : CONFIG.TTS_VOICE } } },
     },
   });
   if (!result.ok) return { ok: false, error: result.error };
@@ -632,7 +640,7 @@ async function handleTts(request, env) {
   const gate = await voiceGate(request, env);
   if (gate.response) return gate.response;
 
-  const speech = await synthesize(env, text);
+  const speech = await synthesize(env, text, body.voice);
   if (!speech.ok) {
     return jsonResponse(
       { error: "Natural voice is unavailable right now. Using the phone voice.", fallback: true, detail: speech.error },
@@ -679,7 +687,7 @@ async function handleVoice(request, env) {
   const reply = String(parsed.reply || "").trim();
   if (!heard && !reply) return jsonResponse({ noSpeech: true, remaining: gate.remaining });
 
-  const speech = reply ? await synthesize(env, reply) : { ok: false, error: "No reply." };
+  const speech = reply ? await synthesize(env, reply, body.voice) : { ok: false, error: "No reply." };
   return jsonResponse({
     heard,
     reply,

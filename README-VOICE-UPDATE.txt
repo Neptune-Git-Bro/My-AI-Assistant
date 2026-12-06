@@ -1,11 +1,21 @@
-NEPTUNE AI — VOICE SELECTION UPDATE
+NEPTUNE PATCH — ACCOUNT PRIVACY + VOICE AUTH
 
-Files in this package:
-- index.html: replace the existing frontend HTML file (in your public/static assets folder).
-- worker.js: replace the existing Cloudflare Worker file.
+Files:
+- index.html
+- worker.js
 
-The update adds male/female voice selection, a list of supported Gemini prebuilt voices, local device preference saving, and applies the selected voice to Preview, read-aloud, and live voice chat.
+What changed:
+1. Browser data (chats, workspaces, memories, gallery, custom instructions, and voice preference) is now stored separately for each signed-in Supabase user.
+2. Existing legacy browser data is migrated once to the first account that signs in on that device. Other accounts start with their own empty data.
+3. Signing out switches to a separate guest storage area; it does not display the previous account's chats.
+4. The voice endpoint now checks the current Supabase token with a normalized project URL and returns a safe diagnostic reason when authentication fails.
+5. The frontend refreshes the Supabase session before requesting natural TTS audio.
 
-No new Cloudflare secrets or Supabase SQL changes are required.
+Deployment:
+- Replace the existing frontend index.html with this index.html.
+- Replace the existing Cloudflare Worker source with this worker.js and deploy it.
+- Keep the existing Cloudflare environment variables and secrets. Do not paste secret keys into the frontend.
 
-Important: deploy BOTH files together. The Worker accepts only the supported prebuilt voice names and keeps Achird as the default if an unknown value is sent.
+Important:
+- The first account that signs in after this update will receive the old shared browser data. That preserves the existing conversations on the device.
+- Other accounts will not receive that data.

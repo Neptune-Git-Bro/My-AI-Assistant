@@ -578,7 +578,7 @@ async function synthesize(env, text) {
     contents: [{ parts: [{ text: `Say in a calm, soft-spoken, gentle voice at an unhurried pace: ${clean}` }] }],
     generationConfig: {
       responseModalities: ["AUDIO"],
-      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: CONFIG.TTS_VOICE } } },
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: Puck } } },
     },
   });
   if (!result.ok) return { ok: false, error: result.error };

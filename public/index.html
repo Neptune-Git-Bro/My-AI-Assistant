@@ -1455,6 +1455,7 @@
   }
 
   async function oauth(provider) {
+    pendingPurpose = "login";
     setBanner("");
     const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } });
     if (error) setBanner(friendly(error.message), "error");
@@ -1481,6 +1482,7 @@
 
   const forms = {
     async signin(form) {
+      pendingPurpose = "login";
       const btn = form.querySelector("button[type=submit]");
       const email = $("siEmail").value.trim();
       const password = $("siPass").value;
@@ -1575,6 +1577,7 @@
   };
 
   async function signOut() {
+    pendingPurpose = "login";
     stopSpeaking();
     if (sb) await sb.auth.signOut();
   }
@@ -2861,6 +2864,9 @@
       localStorage.setItem(targetChatsKey, JSON.stringify(safeTargetChats));
       localStorage.setItem(targetWorkspacesKey, JSON.stringify(safeTargetWorkspaces));
       localStorage.setItem(targetActiveKey, importedChat.id);
+      const remainingGuestChats = guestChats.filter((chat) => chat && chat.id !== guestChat.id);
+      localStorage.setItem(accountStorageKey("neptune_chats", "guest"), JSON.stringify(remainingGuestChats));
+      localStorage.setItem(accountStorageKey("neptune_active_chat", "guest"), "");
       if (importedChat.workspaceId && safeTargetWorkspaces.some((item) => item && item.id === importedChat.workspaceId)) {
         localStorage.setItem(accountStorageKey("neptune_active_ws", userId), importedChat.workspaceId);
       }
@@ -2874,7 +2880,7 @@
       const nextUserId = nextSession && nextSession.user ? nextSession.user.id : null;
       if (nextUserId !== activeStorageUserId) {
         persistAccountState(activeStorageUserId);
-        if (event === "SIGNED_IN" && activeStorageUserId === "guest" && nextUserId) {
+        if (event === "SIGNED_IN" && activeStorageUserId === "guest" && nextUserId && pendingPurpose === "signup") {
           migrateGuestConversation(nextUserId);
         }
         loadAccountState(nextUserId);

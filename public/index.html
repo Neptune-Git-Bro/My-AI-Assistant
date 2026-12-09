@@ -2522,8 +2522,7 @@
           const data = await res.json().catch(() => ({}));
           if (!voice.open) break;
           if (!res.ok) {
-            if (data.fallback) { voice.gemini = false; toast(data.error || "Switching to the phone voice.", ""); continue; }
-            throw new Error(data.error || "The voice request failed.");
+            throw new Error(data.error || "The selected Neptune voice request failed. No phone-voice fallback was used.");
           }
           if (data.noSpeech) continue;
           saveTurn(data.heard, data.reply);

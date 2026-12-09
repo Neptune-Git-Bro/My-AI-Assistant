@@ -1346,7 +1346,13 @@
   // AUTH POPUP: Step 1 Email -> Step 2 Verify OTP -> Step 3 Set Password
   // ==========================================================================
   let holdAuth = false; // keeps the popup open while someone chooses a password
-  let pendingPurpose = "signup"; // signup | login | reset
+  let pendingPurpose = (() => {
+    try {
+      const savedPurpose = sessionStorage.getItem("neptune_auth_purpose");
+      sessionStorage.removeItem("neptune_auth_purpose");
+      return savedPurpose === "signup" ? "signup" : "login";
+    } catch (err) { return "login"; }
+  })(); // signup | login | reset
   let pendingName = "";
 
   function showView(view) {
@@ -1455,7 +1461,14 @@
   }
 
   async function oauth(provider) {
-    pendingPurpose = "login";
+    pendingPurpose = authView === "signup" ? "signup" : "login";
+    try {
+      if (pendingPurpose === "signup" && activeStorageUserId === "guest") {
+        sessionStorage.setItem("neptune_auth_purpose", "signup");
+      } else {
+        sessionStorage.removeItem("neptune_auth_purpose");
+      }
+    } catch (err) {}
     setBanner("");
     const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } });
     if (error) setBanner(friendly(error.message), "error");

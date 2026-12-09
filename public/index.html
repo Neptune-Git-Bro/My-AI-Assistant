@@ -440,9 +440,9 @@
     .perks { list-style: none; display: flex; flex-direction: column; gap: 8px; margin: 12px 0 14px; font-size: 14.5px; color: var(--text-2); }
     .perks li { display: flex; gap: 9px; align-items: flex-start; }
     .perks .i { width: 16px; height: 16px; color: var(--pearl); margin-top: 3px; }
-    .trial-box { border: 1px dashed var(--line-2); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
-    .trial-box p { font-size: 14.5px; color: var(--text-2); margin-bottom: 12px; }
-    .trial-box b { color: var(--text); }
+    .credit-box { border: 1px dashed var(--line-2); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+    .credit-box p { font-size: 14.5px; color: var(--text-2); margin-bottom: 12px; }
+    .credit-box b { color: var(--text); }
     .costs { list-style: none; margin-top: 4px; border-top: 1px solid var(--line); }
     .costs li { display: flex; justify-content: space-between; padding: 9px 2px; border-bottom: 1px solid var(--line); font-size: 14.5px; color: var(--text-2); }
     .costs b { color: var(--text); font-weight: 600; }
@@ -1180,7 +1180,7 @@
   });
 
   // ==========================================================================
-  // ACCOUNT STATE (plan, credits)
+  // ACCOUNT STATE (weekly credits)
   // ==========================================================================
   async function refreshMe() {
     try {
@@ -1258,7 +1258,7 @@
       '<h2 id="upgradeTitle">Neptune credits</h2>' +
       '<p class="sub">Chat is free. Media generation uses credits.</p>' +
       note + status +
-      '<div class="trial-box"><p><b>' + allowance + ' free credits every ' + (me.weeklyResetDays || 7) +
+      '<div class="credit-box"><p><b>' + allowance + ' free credits every ' + (me.weeklyResetDays || 7) +
       ' days.</b> Unused credits do not roll over. Your balance refreshes automatically every seven days.</p>' +
       signup + '</div>' +
       '<p class="costs-title">Credit costs</p><ul class="costs">' + costs + "</ul>";

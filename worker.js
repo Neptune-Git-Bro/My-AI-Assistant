@@ -154,7 +154,7 @@ async function rpc(env, fn, args) {
 }
 
 // ============================================================================
-// /api/me  - who am I, how many credits, what plan
+// /api/me  - authenticated account and current weekly credit balance
 // ============================================================================
 async function handleMe(request, env) {
   const user = await getUser(request, env);
@@ -181,7 +181,7 @@ async function handleMe(request, env) {
 }
 
 // ============================================================================
-// /api/generate  - chat is free; media costs credits (unless Pro or trial)
+// /api/generate  - chat is free; media generation spends weekly credits
 // ============================================================================
 async function handleGenerate(request, env) {
   try {

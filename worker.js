@@ -352,7 +352,7 @@ const ALLOWED_INLINE_MIME = new Set([
 ]);
 
 function cleanAttachmentName(value) {
-  return String(value || "file").replace(/[\\u0000-\\u001f\\u007f]/g, "").slice(0, 120) || "file";
+  return String(value || "file").replace(/[\x00-\x1f\x7f]/g, "").slice(0, 120) || "file";
 }
 
 function decodedBase64Length(data) {
@@ -397,7 +397,7 @@ function validateChatAttachments(input) {
         return { ok: false, status: 413, error: name + " is too large. Text files must be 60,000 characters or fewer." };
       }
       total += attachment.text.length;
-      parts.push({ text: 'File "' + name + '":\\n' + attachment.text });
+      parts.push({ text: 'File "' + name + '":\n' + attachment.text });
     } else {
       if (typeof attachment.data !== "string" || typeof attachment.mime !== "string") {
         return { ok: false, status: 400, error: name + " is not a supported attachment." };

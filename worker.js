@@ -184,8 +184,16 @@ async function handleMe(request, env) {
 // /api/generate  - chat is free; media generation spends weekly credits
 // ============================================================================
 async function handleGenerate(request, env) {
+  let body;
   try {
-    const body = await request.json();
+    body = await request.json();
+  } catch (err) {
+    return jsonResponse({ error: "Request body must contain valid JSON." }, 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonResponse({ error: "Request body must be a JSON object." }, 400);
+  }
+  try {
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
     const mode = body.mode || "chat";
     const history = Array.isArray(body.history) ? body.history : [];
@@ -197,7 +205,7 @@ async function handleGenerate(request, env) {
       return handleChat(env, {
         prompt,
         history,
-        attachments: Array.isArray(body.attachments) ? body.attachments : [],
+        attachments: body.attachments === undefined ? [] : body.attachments,
         search: !!body.search,
         think: !!body.think,
         voice: !!body.voice,
@@ -427,12 +435,13 @@ function validateChatAttachments(input) {
 
 // ---- Chat (Gemini) ----------------------------------------------------------
 async function handleChat(env, opts) {
+  const checked = validateChatAttachments(opts.attachments);
+  if (!checked.ok) return jsonResponse({ error: checked.error }, checked.status);
+
   if (!env.GEMINI_API_KEY) {
     return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare." }, 500);
   }
 
-  const checked = validateChatAttachments(opts.attachments);
-  if (!checked.ok) return jsonResponse({ error: checked.error }, checked.status);
   const parts = checked.parts;
   parts.push({ text: opts.prompt });
   const contents = startWithUser([...buildHistory(opts.history), { role: "user", parts }]);

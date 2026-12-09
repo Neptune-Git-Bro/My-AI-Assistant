@@ -481,11 +481,11 @@ async function voiceGate(request, env) {
   const auth = await checkUser(request, env);
   const user = auth.user;
   if (!user) {
-    return { response: jsonResponse({ error: "Neptune could not verify your sign-in for voice. Refresh the page and try again.", requiresAuth: true, fallback: true, authReason: auth.reason }, 401) };
+    return { response: jsonResponse({ error: "Neptune could not verify your sign-in for voice. Refresh the page and try again.", requiresAuth: true, authReason: auth.reason }, 401) };
   }
   const profile = await ensureProfile(env, user);
   if (!profile) {
-    return { response: jsonResponse({ error: "Your account is not set up yet. Try again shortly.", fallback: true }, 500) };
+    return { response: jsonResponse({ error: "Your account is not set up yet. Try again shortly." }, 500) };
   }
   const access = describeAccess(profile);
   const limit = CONFIG.VOICE_LIMIT_FREE;
@@ -493,7 +493,7 @@ async function voiceGate(request, env) {
   if (!used.ok) {
     return {
       response: jsonResponse(
-        { error: "Voice is not set up yet. Run the SQL setup in Supabase.", fallback: true },
+        { error: "Voice is not set up yet. Run the SQL setup in Supabase." },
         500
       ),
     };
@@ -502,8 +502,7 @@ async function voiceGate(request, env) {
     return {
       response: jsonResponse(
         {
-          error: `You have used today's ${limit} voice requests. Using the phone voice instead.`,
-          fallback: true,
+          error: `You have used today's ${limit} voice requests. Your daily voice limit has been reached.`,
           limitReached: true,
         },
         429
@@ -584,7 +583,7 @@ async function handleTranscribe(request, env) {
 
 async function handleTts(request, env) {
   if (!env.GEMINI_API_KEY) {
-    return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare.", fallback: true }, 500);
+    return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare." }, 500);
   }
   const body = await safeJson(request);
   const text = typeof body.text === "string" ? body.text.trim() : "";
@@ -596,7 +595,7 @@ async function handleTts(request, env) {
   const speech = await synthesize(env, text, body.voice);
   if (!speech.ok) {
     return jsonResponse(
-      { error: "Natural voice is unavailable right now. Using the phone voice.", fallback: true, detail: speech.error },
+      { error: "Natural voice is unavailable right now. Please try again.", detail: speech.error },
       502
     );
   }
@@ -605,7 +604,7 @@ async function handleTts(request, env) {
 
 async function handleVoice(request, env) {
   if (!env.GEMINI_API_KEY) {
-    return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare.", fallback: true }, 500);
+    return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare." }, 500);
   }
   const body = await safeJson(request);
   const audio = typeof body.audio === "string" ? body.audio : "";
@@ -633,7 +632,7 @@ async function handleVoice(request, env) {
     contents,
     generationConfig: { responseMimeType: "application/json" },
   });
-  if (!result.ok) return jsonResponse({ error: result.error, fallback: true }, 500);
+  if (!result.ok) return jsonResponse({ error: result.error }, 500);
 
   const parsed = parseJsonLoose(extractText(result.data));
   const heard = String(parsed.heard || "").trim();

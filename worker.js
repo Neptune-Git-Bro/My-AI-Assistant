@@ -1,25 +1,23 @@
 // ============================================================================
-// NEPTUNE AI - CLOUDFLARE WORKER (API + PAYSTACK WEBHOOK)
+// NEPTUNE AI - CLOUDFLARE WORKER (API)
 // The frontend lives in /public/index.html (Workers Static Assets).
 //
 // Secrets needed in Cloudflare:
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY,
-//   REPLICATE_API_TOKEN, PAYSTACK_SECRET_KEY
+//   REPLICATE_API_TOKEN
 // ============================================================================
 
 // ---- Things you may want to change -----------------------------------------
 const CONFIG = {
-  START_CREDITS: 10, // credits every new account starts with
-  TRIAL_DAYS: 7, // length of the one-time free trial
-  PRO_DAYS: 30, // days of Pro per payment
-  PRO_PRICE_KOBO: 200000, // 2,000 naira, in kobo (Paystack uses kobo)
+  START_CREDITS: 15, // free allowance at account creation
+  WEEKLY_CREDITS: 15, // reset to this balance every seven days
+  WEEKLY_RESET_DAYS: 7,
   COSTS: { image: 1, gif: 2, music: 2, video: 6 }, // credits per generation
   GEMINI_MODEL: "gemini-3.5-flash-lite", // everyday chat, reads images, PDFs and audio
   GEMINI_THINK_MODEL: "gemini-3.8-flash", // used when "Think harder" is on
   GEMINI_TTS_MODEL: "gemini-3.1-flash-tts-preview", // natural voice replies
   TTS_VOICE: "Achird", // default voice; request can select any supported prebuilt voice
   VOICE_LIMIT_FREE: 25, // Gemini voice requests per day, free accounts
-  VOICE_LIMIT_PRO: 300, // per day, Pro and trial
   MAX_ATTACH_CHARS: 18000000, // total size of photos and files sent with one message
   MAX_AUDIO_CHARS: 6000000, // about 2 minutes of speech
 };
@@ -41,11 +39,7 @@ export default {
 
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
 
-    if (path === "/webhook/paystack" && request.method === "POST") {
-      return handlePaystackWebhook(request, env);
-    }
     if (path === "/api/me" && request.method === "GET") return handleMe(request, env);
-    if (path === "/api/trial" && request.method === "POST") return handleTrial(request, env);
     if (path === "/api/generate" && request.method === "POST") return handleGenerate(request, env);
     if (path === "/api/transcribe" && request.method === "POST") return handleTranscribe(request, env);
     if (path === "/api/tts" && request.method === "POST") return handleTts(request, env);
@@ -79,9 +73,8 @@ function publicConfig() {
   return {
     costs: CONFIG.COSTS,
     startCredits: CONFIG.START_CREDITS,
-    trialDays: CONFIG.TRIAL_DAYS,
-    proDays: CONFIG.PRO_DAYS,
-    priceKobo: CONFIG.PRO_PRICE_KOBO,
+    weeklyCredits: CONFIG.WEEKLY_CREDITS,
+    weeklyResetDays: CONFIG.WEEKLY_RESET_DAYS,
   };
 }
 
@@ -132,26 +125,19 @@ async function ensureProfile(env, user) {
       email: user.email,
       tier: "free",
       credits: CONFIG.START_CREDITS,
+      credits_reset_at: new Date(Date.now() + CONFIG.WEEKLY_RESET_DAYS * DAY_MS).toISOString(),
     }),
   });
   return read();
 }
 
 function describeAccess(profile) {
-  const now = Date.now();
-  const proActive =
-    profile.tier === "pro" &&
-    (!profile.pro_expires_at || new Date(profile.pro_expires_at).getTime() > now);
-  const trialActive = !!profile.trial_ends_at && new Date(profile.trial_ends_at).getTime() > now;
-
   return {
     signedIn: true,
     credits: typeof profile.credits === "number" ? profile.credits : 0,
-    unlimited: proActive || trialActive,
-    plan: proActive ? "pro" : trialActive ? "trial" : "free",
-    proExpiresAt: proActive ? profile.pro_expires_at : null,
-    trialEndsAt: trialActive ? profile.trial_ends_at : null,
-    trialAvailable: !profile.trial_used && !proActive && !trialActive,
+    creditsResetAt: profile.credits_reset_at || null,
+    unlimited: false,
+    plan: "free",
     ...publicConfig(),
   };
 }
@@ -181,152 +167,17 @@ async function handleMe(request, env) {
       credits: 0,
       unlimited: false,
       plan: "free",
-      trialAvailable: false,
       setupError: true,
       ...publicConfig(),
     });
   }
-  return jsonResponse(describeAccess(profile));
-}
-
-// ============================================================================
-// /api/trial  - start the one-time free trial
-// ============================================================================
-async function handleTrial(request, env) {
-  const user = await getUser(request, env);
-  if (!user) return jsonResponse({ error: "Sign in to start your free trial.", requiresAuth: true }, 401);
-
-  const profile = await ensureProfile(env, user);
-  if (!profile) return jsonResponse({ error: "Your account is not set up yet. Try again shortly." }, 500);
-
-  if (describeAccess(profile).unlimited) {
-    return jsonResponse({ error: "You already have full access." }, 400);
+  const refreshed = await rpc(env, "neptune_refresh_weekly_credits", { p_uid: user.id });
+  if (!refreshed.ok || typeof refreshed.value !== "number") {
+    return jsonResponse({ signedIn: true, setupError: true, error: "Weekly credits could not be refreshed.", ...publicConfig() }, 500);
   }
-  if (profile.trial_used) {
-    return jsonResponse({ error: "Your free trial has already been used." }, 400);
-  }
-
-  const endsAt = new Date(Date.now() + CONFIG.TRIAL_DAYS * DAY_MS).toISOString();
-  const res = await fetch(
-    `${supabaseBase(env)}/rest/v1/neptune_profiles?id=eq.${user.id}&trial_used=eq.false`,
-    {
-      method: "PATCH",
-      headers: serviceHeaders(env, { Prefer: "return=representation" }),
-      body: JSON.stringify({ trial_used: true, trial_ends_at: endsAt, updated_at: new Date().toISOString() }),
-    }
-  );
-  const rows = res.ok ? await res.json() : [];
-  if (!rows[0]) return jsonResponse({ error: "Could not start the trial. Please try again." }, 400);
-  return jsonResponse(describeAccess(rows[0]));
-}
-
-// ============================================================================
-// PAYSTACK WEBHOOK  - verifies signature, checks amount, grants 30 days of Pro
-// ============================================================================
-function timingSafeEqual(a, b) {
-  if (a.length !== b.length) return false;
-  let result = 0;
-  for (let i = 0; i < a.length; i++) result |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return result === 0;
-}
-
-async function handlePaystackWebhook(request, env) {
-  try {
-    const rawBody = await request.text();
-    const signature = request.headers.get("x-paystack-signature");
-
-    if (!signature || !env.PAYSTACK_SECRET_KEY) {
-      return new Response("Missing signature or secret", { status: 401 });
-    }
-
-    const encoder = new TextEncoder();
-    const key = await crypto.subtle.importKey(
-      "raw",
-      encoder.encode(env.PAYSTACK_SECRET_KEY),
-      { name: "HMAC", hash: "SHA-512" },
-      false,
-      ["sign"]
-    );
-    const mac = await crypto.subtle.sign("HMAC", key, encoder.encode(rawBody));
-    const computed = Array.from(new Uint8Array(mac))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-
-    if (!timingSafeEqual(computed, signature)) {
-      return new Response("Invalid signature", { status: 401 });
-    }
-
-    const event = JSON.parse(rawBody);
-    const data = event.data || {};
-    if (event.event !== "charge.success" || data.status !== "success") {
-      return new Response("OK", { status: 200 });
-    }
-
-    // Ignore payments below the Pro price (the amount is set in the browser,
-    // so it must be re-checked here).
-    if (Number(data.amount) < CONFIG.PRO_PRICE_KOBO || data.currency !== "NGN") {
-      return new Response("Ignored: amount too low", { status: 200 });
-    }
-
-    const metadata = data.metadata || {};
-    const userId = metadata.user_id;
-    const email = data.customer && data.customer.email;
-    const reference = data.reference;
-    if (!userId && !email) return new Response("Ignored: no user", { status: 200 });
-
-    const base = `${supabaseBase(env)}/rest/v1/neptune_profiles`;
-    const filter = userId
-      ? `id=eq.${encodeURIComponent(userId)}`
-      : `email=eq.${encodeURIComponent(email)}`;
-
-    const lookup = await fetch(`${base}?${filter}&select=id,pro_expires_at,paystack_reference`, {
-      headers: serviceHeaders(env),
-    });
-    const rows = lookup.ok ? await lookup.json() : [];
-    const existing = rows[0];
-
-    // Paystack can send the same event more than once.
-    if (existing && existing.paystack_reference === reference) {
-      return new Response("OK", { status: 200 });
-    }
-
-    // Renewing early adds 30 days on top of the time already left.
-    const currentEnd =
-      existing && existing.pro_expires_at ? new Date(existing.pro_expires_at).getTime() : 0;
-    const startFrom = currentEnd > Date.now() ? currentEnd : Date.now();
-    const expiresAt = new Date(startFrom + CONFIG.PRO_DAYS * DAY_MS).toISOString();
-    const now = new Date().toISOString();
-
-    if (existing) {
-      await fetch(`${base}?id=eq.${existing.id}`, {
-        method: "PATCH",
-        headers: serviceHeaders(env, { Prefer: "return=minimal" }),
-        body: JSON.stringify({
-          tier: "pro",
-          pro_expires_at: expiresAt,
-          paystack_reference: reference,
-          updated_at: now,
-        }),
-      });
-    } else if (userId) {
-      await fetch(base, {
-        method: "POST",
-        headers: serviceHeaders(env, { Prefer: "resolution=merge-duplicates,return=minimal" }),
-        body: JSON.stringify({
-          id: userId,
-          email,
-          tier: "pro",
-          pro_expires_at: expiresAt,
-          paystack_reference: reference,
-          credits: CONFIG.START_CREDITS,
-        }),
-      });
-    }
-
-    return new Response("OK", { status: 200 });
-  } catch (err) {
-    return new Response(`Webhook error: ${err.message}`, { status: 500 });
-  }
+  const currentProfile = await ensureProfile(env, user);
+  if (!currentProfile) return jsonResponse({ signedIn: true, setupError: true, ...publicConfig() }, 500);
+  return jsonResponse(describeAccess(currentProfile));
 }
 
 // ============================================================================
@@ -370,24 +221,26 @@ async function handleGenerate(request, env) {
       return jsonResponse({ error: "Your account is not set up yet. Try again shortly." }, 500);
     }
 
-    const access = describeAccess(profile);
-    let credits = access.credits;
-    let charged = false;
-
-    if (!access.unlimited) {
-      const spend = await rpc(env, "neptune_spend_credits", { uid: user.id, amount: cost });
-      if (!spend.ok) {
-        return jsonResponse({ error: "Credits are not set up yet. Please try again later." }, 500);
-      }
-      if (spend.value === null || spend.value === undefined) {
-        return jsonResponse(
-          { error: `Not enough credits. ${mode} costs ${cost}.`, requiresUpgrade: true, credits },
-          402
-        );
-      }
-      credits = spend.value;
-      charged = true;
+    const refreshed = await rpc(env, "neptune_refresh_weekly_credits", { p_uid: user.id });
+    if (!refreshed.ok || typeof refreshed.value !== "number") {
+      return jsonResponse({ error: "Weekly credits could not be refreshed. Please try again later." }, 500);
     }
+    const currentProfile = await ensureProfile(env, user);
+    if (!currentProfile) return jsonResponse({ error: "Your account is not set up yet." }, 500);
+    const access = describeAccess(currentProfile);
+    let credits = access.credits;
+    const spend = await rpc(env, "neptune_spend_credits", { uid: user.id, amount: cost });
+    if (!spend.ok) {
+      return jsonResponse({ error: "Credits are not set up yet. Please try again later." }, 500);
+    }
+    if (spend.value === null || spend.value === undefined) {
+      return jsonResponse(
+        { error: `Not enough credits. ${mode} costs ${cost}.`, requiresUpgrade: true, credits },
+        402
+      );
+    }
+    credits = spend.value;
+    const charged = true;
 
     const result = await runReplicate(env, mode, prompt);
 
@@ -557,7 +410,7 @@ async function voiceGate(request, env) {
     return { response: jsonResponse({ error: "Your account is not set up yet. Try again shortly.", fallback: true }, 500) };
   }
   const access = describeAccess(profile);
-  const limit = access.unlimited ? CONFIG.VOICE_LIMIT_PRO : CONFIG.VOICE_LIMIT_FREE;
+  const limit = CONFIG.VOICE_LIMIT_FREE;
   const used = await rpc(env, "neptune_use_voice", { uid: user.id, daily_limit: limit });
   if (!used.ok) {
     return {

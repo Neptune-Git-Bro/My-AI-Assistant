@@ -525,11 +525,21 @@ async function synthesize(env, text, requestedVoice) {
   const clean = String(text).replace(/\s+/g, " ").trim().slice(0, 1600);
   if (!clean) return { ok: false, error: "Nothing to read." };
 
+  const femaleVoices = new Set([
+    "Achernar", "Aoede", "Autonoe", "Callirrhoe", "Despina", "Erinome",
+    "Gacrux", "Kore", "Laomedeia", "Leda", "Pulcherrima", "Sulafat",
+    "Vindemiatrix", "Zephyr",
+  ]);
+  const voiceName = TTS_VOICES.has(requestedVoice) ? requestedVoice : CONFIG.TTS_VOICE;
+  const voiceStyle = femaleVoices.has(voiceName)
+    ? "Use a clearly feminine adult voice."
+    : "Use a clearly masculine adult voice.";
+
   const result = await callGemini(env, CONFIG.GEMINI_TTS_MODEL, {
-    contents: [{ parts: [{ text: `Say in a calm, soft-spoken, gentle voice at an unhurried pace: ${clean}` }] }],
+    contents: [{ parts: [{ text: `Speak the following text in a calm, natural, soft-spoken voice at an unhurried pace. ${voiceStyle} Keep the selected voice's gender clear and consistent. Text: ${clean}` }] }],
     generationConfig: {
       responseModalities: ["AUDIO"],
-      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: TTS_VOICES.has(requestedVoice) ? requestedVoice : CONFIG.TTS_VOICE } } },
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
     },
   });
   if (!result.ok) return { ok: false, error: result.error };

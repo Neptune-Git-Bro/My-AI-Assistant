@@ -738,7 +738,7 @@
           <div class="mail-badge"><svg class="i"><use href="#i-mail"/></svg></div>
           <h2 class="auth-title">Check your email</h2>
           <p class="auth-sub" id="verifySub"></p>
-          <div class="field"><label for="otpInput">Verification code</label><input class="input otp" id="otpInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="00000000" required /></div>
+          <div class="field"><label for="otpInput">Verification code</label><input class="input otp" id="otpInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" title="Enter the 8-digit code from your email." placeholder="00000000" required /></div>
           <div class="stack">
             <button class="btn btn-primary" type="submit">Verify code</button>
             <button type="button" class="btn btn-quiet" id="resendBtn" data-action="resend">Resend code</button>
@@ -1511,8 +1511,12 @@
 
     async verify(form) {
       const btn = form.querySelector("button[type=submit]");
-      const token = $("otpInput").value.replace(/\s/g, "");
-      if (!token) { setBanner("Enter the verification code from your email.", "error"); return; }
+      const token = $("otpInput").value;
+      if (!/^\d{8}$/.test(token)) {
+        setBanner("Enter the 8-digit verification code from your email.", "error");
+        $("otpInput").focus();
+        return;
+      }
       setBanner(""); setBusy(btn, true);
       // Hold auth modal open during signup/reset so Step 3 (Set Password) runs right after OTP verification
       holdAuth = pendingPurpose === "signup" || pendingPurpose === "reset";
@@ -2807,6 +2811,7 @@
     accountSet("neptune_voice_name", selectedVoice);
     renderVoiceSettings();
   });
+  $("otpInput").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 8); });
   $("spPass").addEventListener("input", (e) => { $("spMeter").dataset.level = passwordStrength(e.target.value); });
   $("fileCamera").addEventListener("change", (e) => { addFiles(e.target.files, true); e.target.value = ""; });
   $("filePhotos").addEventListener("change", (e) => { addFiles(e.target.files, true); e.target.value = ""; });

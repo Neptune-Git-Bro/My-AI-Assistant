@@ -985,7 +985,7 @@
 
       <div class="set-sec" id="deleteAccSec" hidden>
         <h3>Account</h3>
-        <p class="hint" style="margin-bottom:10px">Permanently delete your Neptune account, credits, and profile data.</p>
+        <p class="hint" style="margin-bottom:10px">Delete your Neptune AI profile, chats, memories, workspaces, and AI data. Your shared login and Neptune Wallet account will remain available.</p>
         <button type="button" class="btn btn-danger" id="deleteAccBtn" data-action="delete-account">Delete account</button>
       </div>
     </div>
@@ -2146,18 +2146,44 @@
   }
 
   async function deleteAccount(btn) {
-    if (!session) return;
-    if (!confirm("Permanently delete your Neptune account and profile? This cannot be undone.")) return;
+    if (!session || !session.user || !session.user.id) return;
+    if (!confirm("Permanently delete your Neptune AI data from this account? Your shared login and Neptune Wallet account will NOT be deleted. This cannot be undone.")) return;
     setBusy(btn, true);
     try {
+      const userId = session.user.id;
       const res = await api("/api/account/delete", { method: "POST", body: "{}" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(data.error || "Could not delete account.", "error"); return; }
+      if (!res.ok) { toast(data.error || "Could not delete Neptune AI data.", "error"); return; }
+
+      // Remove this account's Neptune AI browser data on this device only.
+      ACCOUNT_STORAGE_KEYS.forEach((key) => {
+        try { localStorage.removeItem(accountStorageKey(key, userId)); } catch (e) {}
+      });
+      try {
+        if (localStorage.getItem("neptune_legacy_owner") === userId) {
+          ACCOUNT_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+          localStorage.removeItem("neptune_legacy_owner");
+        }
+      } catch (e) {}
+
+      // Clear in-memory AI state before signing out so the auth callback cannot
+      // write the deleted account's content back into browser storage.
+      chats = [];
+      activeChatId = null;
+      workspaces = DEFAULT_WORKSPACES.slice();
+      activeWorkspaceId = workspaces[0].id;
+      customInstructions = "";
+      memoryEnabled = true;
+      savedMemories = [];
+      gallery = [];
+      activeStorageUserId = null;
+
       await signOut();
       closeModal("settingsModal");
-      toast("Your account has been deleted.", "ok");
+      renderWorkspaces(); renderChatList(); renderMessages(); renderGallery();
+      toast("Neptune AI data deleted. Your shared login and Neptune Wallet are safe.");
     } catch (err) {
-      toast("Could not delete account. Try again.", "error");
+      toast("Could not complete Neptune AI data deletion. Please try again.", "error");
     } finally {
       setBusy(btn, false);
     }

@@ -2235,7 +2235,9 @@
         const data = await res.json().catch(() => ({}));
         if (token !== speakToken) return;
         if (res.ok && data.audio) { await playPcm(data.audio.data, data.audio.rate); return; }
-        if (data.error) toast(data.authReason ? data.error + " (" + data.authReason + ")" : data.error, "");
+        if (data.error) toast(data.authReason ? data.error + " (" + data.authReason + ")" : data.error, "error");
+        // Signed-in users must not silently hear the phone's unrelated voice.
+        return;
       }
       if (token !== speakToken) return;
       await browserSpeak(clean);
@@ -2525,9 +2527,14 @@
           }
           if (data.noSpeech) continue;
           saveTurn(data.heard, data.reply);
+          if (!data.audio) {
+            setVoiceState("error", "Neptune couldn't generate the selected Gemini voice. Check your connection and try again.");
+            toast(data.ttsError || "The selected Gemini voice could not be generated. No phone-voice fallback was used.", "error");
+            await sleep(1800);
+            continue;
+          }
           setVoiceState("speaking", data.reply);
-          if (data.audio) await playPcm(data.audio.data, data.audio.rate);
-          else await browserSpeak(plainText(data.reply));
+          await playPcm(data.audio.data, data.audio.rate);
         } else {
           const heard = await listenBrowser();
           if (!voice.open) break;

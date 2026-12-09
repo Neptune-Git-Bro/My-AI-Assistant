@@ -2820,12 +2820,63 @@
   // ==========================================================================
   // AUTH EVENTS + TWO-STAGE SPLASH BOOT
   // ==========================================================================
+  // Transfer the active guest conversation after sign-in without replacing account history.
+  function migrateGuestConversation(userId) {
+    if (!userId) return;
+    try {
+      const guestChatsRaw = localStorage.getItem(accountStorageKey("neptune_chats", "guest"));
+      const guestActiveId = localStorage.getItem(accountStorageKey("neptune_active_chat", "guest"));
+      const guestChats = guestChatsRaw ? JSON.parse(guestChatsRaw) : [];
+      if (!Array.isArray(guestChats)) return;
+      const guestChat = guestChats.find((chat) => chat && chat.id === guestActiveId && Array.isArray(chat.messages) && chat.messages.length);
+      if (!guestChat) return;
+      const targetChatsKey = accountStorageKey("neptune_chats", userId);
+      const targetActiveKey = accountStorageKey("neptune_active_chat", userId);
+      const targetWorkspacesKey = accountStorageKey("neptune_workspaces", userId);
+      const guestWorkspacesRaw = localStorage.getItem(accountStorageKey("neptune_workspaces", "guest"));
+      const targetWorkspacesRaw = localStorage.getItem(targetWorkspacesKey);
+      const guestWorkspaces = guestWorkspacesRaw ? JSON.parse(guestWorkspacesRaw) : [];
+      const targetWorkspaces = targetWorkspacesRaw ? JSON.parse(targetWorkspacesRaw) : DEFAULT_WORKSPACES.slice();
+      const safeGuestWorkspaces = Array.isArray(guestWorkspaces) ? guestWorkspaces : [];
+      const safeTargetWorkspaces = Array.isArray(targetWorkspaces) ? targetWorkspaces : DEFAULT_WORKSPACES.slice();
+      const importedChat = JSON.parse(JSON.stringify(guestChat));
+      const workspace = safeGuestWorkspaces.find((item) => item && item.id === importedChat.workspaceId);
+      if (workspace && !safeTargetWorkspaces.some((item) => item && item.id === workspace.id)) {
+        safeTargetWorkspaces.push(workspace);
+      } else if (workspace) {
+        const existingWorkspace = safeTargetWorkspaces.find((item) => item && item.id === workspace.id);
+        if (existingWorkspace && existingWorkspace.name !== workspace.name) {
+          const replacementId = "ws_guest_" + Date.now().toString(36);
+          safeTargetWorkspaces.push({ ...workspace, id: replacementId });
+          importedChat.workspaceId = replacementId;
+        }
+      }
+      const targetChatsRaw = localStorage.getItem(targetChatsKey);
+      const targetChats = targetChatsRaw ? JSON.parse(targetChatsRaw) : [];
+      const safeTargetChats = Array.isArray(targetChats) ? targetChats : [];
+      if (safeTargetChats.some((chat) => chat && chat.id === importedChat.id)) {
+        importedChat.id = "chat_guest_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+      }
+      safeTargetChats.unshift(importedChat);
+      localStorage.setItem(targetChatsKey, JSON.stringify(safeTargetChats));
+      localStorage.setItem(targetWorkspacesKey, JSON.stringify(safeTargetWorkspaces));
+      localStorage.setItem(targetActiveKey, importedChat.id);
+      if (importedChat.workspaceId && safeTargetWorkspaces.some((item) => item && item.id === importedChat.workspaceId)) {
+        localStorage.setItem(accountStorageKey("neptune_active_ws", userId), importedChat.workspaceId);
+      }
+    } catch (err) {
+      // A failed migration must never block sign-in or overwrite existing account data.
+    }
+  }
   function onAuthChange(event, newSession) {
     const nextSession = newSession || null;
     setTimeout(async () => {
       const nextUserId = nextSession && nextSession.user ? nextSession.user.id : null;
       if (nextUserId !== activeStorageUserId) {
         persistAccountState(activeStorageUserId);
+        if (event === "SIGNED_IN" && activeStorageUserId === "guest" && nextUserId) {
+          migrateGuestConversation(nextUserId);
+        }
         loadAccountState(nextUserId);
         renderWorkspaces(); renderChatList(); renderMessages(); renderGallery(); renderVoiceSettings();
       }

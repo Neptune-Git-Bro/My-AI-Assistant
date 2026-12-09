@@ -342,30 +342,99 @@ function parseJsonLoose(text) {
   return { heard: "", reply: String(text || "").trim() };
 }
 
+// ---- Attachment validation -------------------------------------------------
+const MAX_ATTACHMENT_COUNT = 6;
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const MAX_ATTACHMENT_TEXT_CHARS = 60000;
+const ALLOWED_INLINE_MIME = new Set([
+  "image/jpeg", "image/png", "image/webp", "image/gif",
+  "image/heic", "image/heif", "application/pdf",
+]);
+
+function cleanAttachmentName(value) {
+  return String(value || "file").replace(/[\\u0000-\\u001f\\u007f]/g, "").slice(0, 120) || "file";
+}
+
+function decodedBase64Length(data) {
+  if (!data || data.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(data)) return -1;
+  const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+  return (data.length / 4) * 3 - padding;
+}
+
+function hasValidFileSignature(mime, data) {
+  // Decode only the first 32 Base64 characters; supported signatures fit here.
+  let header;
+  try { header = atob(data.slice(0, 32)); } catch (err) { return false; }
+  const byte = (i) => header.charCodeAt(i);
+  const ascii = (start, end) => header.slice(start, end);
+
+  if (mime === "image/jpeg") return byte(0) === 0xff && byte(1) === 0xd8 && byte(2) === 0xff;
+  if (mime === "image/png") return [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => byte(i) === v);
+  if (mime === "image/gif") return ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a";
+  if (mime === "image/webp") return ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP";
+  if (mime === "application/pdf") return ascii(0, 5) === "%PDF-";
+  if (mime === "image/heic" || mime === "image/heif") {
+    if (ascii(4, 8) !== "ftyp") return false;
+    return ["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(ascii(8, 12));
+  }
+  return false;
+}
+
+function validateChatAttachments(input) {
+  if (!Array.isArray(input)) return { ok: false, status: 400, error: "Attachments must be a list." };
+  if (input.length > MAX_ATTACHMENT_COUNT) return { ok: false, status: 400, error: "You can attach up to 6 files at a time." };
+
+  let total = 0;
+  const parts = [];
+  for (const attachment of input) {
+    if (!attachment || typeof attachment !== "object" || Array.isArray(attachment)) {
+      return { ok: false, status: 400, error: "One of the attachments is invalid." };
+    }
+
+    const name = cleanAttachmentName(attachment.name);
+    if (typeof attachment.text === "string") {
+      if (attachment.text.length > MAX_ATTACHMENT_TEXT_CHARS) {
+        return { ok: false, status: 413, error: name + " is too large. Text files must be 60,000 characters or fewer." };
+      }
+      total += attachment.text.length;
+      parts.push({ text: 'File "' + name + '":\\n' + attachment.text });
+    } else {
+      if (typeof attachment.data !== "string" || typeof attachment.mime !== "string") {
+        return { ok: false, status: 400, error: name + " is not a supported attachment." };
+      }
+
+      const mime = attachment.mime.trim().toLowerCase();
+      if (!ALLOWED_INLINE_MIME.has(mime)) {
+        return { ok: false, status: 400, error: name + " has an unsupported file type." };
+      }
+      const byteLength = decodedBase64Length(attachment.data);
+      if (byteLength <= 0) return { ok: false, status: 400, error: name + " is not valid Base64 file data." };
+      if (byteLength > MAX_ATTACHMENT_BYTES) return { ok: false, status: 413, error: name + " is larger than 10 MB." };
+      if (!hasValidFileSignature(mime, attachment.data)) {
+        return { ok: false, status: 415, error: name + " does not match its declared file type." };
+      }
+
+      total += attachment.data.length;
+      parts.push({ inlineData: { mimeType: mime, data: attachment.data } });
+    }
+
+    if (total > CONFIG.MAX_ATTACH_CHARS) {
+      return { ok: false, status: 413, error: "Those files are too large together. Try fewer or smaller ones." };
+    }
+  }
+  return { ok: true, parts };
+}
+
 // ---- Chat (Gemini) ----------------------------------------------------------
 async function handleChat(env, opts) {
   if (!env.GEMINI_API_KEY) {
     return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare." }, 500);
   }
 
-  const attachments = opts.attachments.slice(0, 6);
-  let total = 0;
-  const parts = [];
-  for (const a of attachments) {
-    if (a && typeof a.text === "string") {
-      total += a.text.length;
-      parts.push({ text: `File "${String(a.name || "file").slice(0, 120)}":\n${a.text.slice(0, 60000)}` });
-    } else if (a && typeof a.data === "string" && typeof a.mime === "string") {
-      if (!/^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf)$/.test(a.mime)) continue;
-      total += a.data.length;
-      parts.push({ inlineData: { mimeType: a.mime, data: a.data } });
-    }
-  }
-  if (total > CONFIG.MAX_ATTACH_CHARS) {
-    return jsonResponse({ error: "Those files are too large. Try fewer or smaller ones." }, 413);
-  }
+  const checked = validateChatAttachments(opts.attachments);
+  if (!checked.ok) return jsonResponse({ error: checked.error }, checked.status);
+  const parts = checked.parts;
   parts.push({ text: opts.prompt });
-
   const contents = startWithUser([...buildHistory(opts.history), { role: "user", parts }]);
   let system = opts.voice ? `${CHAT_SYSTEM}\n${VOICE_SYSTEM}` : CHAT_SYSTEM;
   if (opts.systemPrompt) system += `\n\nWorkspace & User Instructions:\n${opts.systemPrompt}`;

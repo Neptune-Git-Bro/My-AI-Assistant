@@ -710,29 +710,47 @@ async function handleVoice(request, env) {
 }
 
 // ============================================================================
-// /api/account/delete - deletes Neptune profile & auth user
+// /api/account/delete - deletes Neptune AI data only; preserves shared login
+// and all Neptune Wallet records in this shared Supabase project.
 // ============================================================================
 async function handleDeleteAccount(request, env) {
   const user = await getUser(request, env);
   if (!user) return jsonResponse({ error: "Not signed in." }, 401);
 
+  const userId = encodeURIComponent(user.id);
+  const base = supabaseBase(env);
+  // Delete child records first. Deleting sessions also cascades their messages.
+  // Never delete auth.users or public.profiles: those belong to shared identity
+  // and Neptune Wallet, respectively.
+  const aiTables = [
+    ["neptune_messages", `user_id=eq.${userId}`],
+    ["neptune_sessions", `user_id=eq.${userId}`],
+    ["neptune_prompts", `user_id=eq.${userId}`],
+    ["neptune_personas", `user_id=eq.${userId}`],
+    ["neptune_workspaces", `user_id=eq.${userId}`],
+    ["neptune_voice_usage", `user_id=eq.${userId}`],
+    ["neptune_profiles", `id=eq.${userId}`],
+  ];
+
   try {
-    await fetch(`${supabaseBase(env)}/rest/v1/neptune_profiles?id=eq.${encodeURIComponent(user.id)}`, {
-      method: "DELETE",
-      headers: serviceHeaders(env),
-    });
-
-    const delAuth = await fetch(`${supabaseBase(env)}/auth/v1/admin/users/${encodeURIComponent(user.id)}`, {
-      method: "DELETE",
-      headers: serviceHeaders(env),
-    });
-
-    if (!delAuth.ok) {
-      return jsonResponse({ error: "Could not delete authentication record." }, 500);
+    for (const [table, filter] of aiTables) {
+      const response = await fetch(`${base}/rest/v1/${table}?${filter}`, {
+        method: "DELETE",
+        headers: serviceHeaders(env, { Prefer: "return=minimal" }),
+      });
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        console.error("Neptune AI data deletion failed for", table, response.status, detail);
+        return jsonResponse({
+          error: "Neptune AI data deletion is incomplete. Your shared login and Neptune Wallet data were not intentionally deleted. Please retry or contact support."
+        }, 500);
+      }
     }
-    return jsonResponse({ deleted: true });
+
+    return jsonResponse({ deleted: true, scope: "neptune_ai_only", sharedLoginPreserved: true });
   } catch (err) {
-    return jsonResponse({ error: err.message || "Account deletion failed." }, 500);
+    console.error("Neptune AI account data deletion failed:", err);
+    return jsonResponse({ error: "Neptune AI data deletion failed. Please try again." }, 500);
   }
 }
 

@@ -16,7 +16,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://js.paystack.co/v1/inline.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
 
@@ -684,7 +683,7 @@
       <ul>
         <li><svg class="i"><use href="#i-chat"/></svg><span>Chat with Neptune, or talk to it out loud</span></li>
         <li><svg class="i"><use href="#i-gallery"/></svg><span>Create images, music, video and GIFs</span></li>
-        <li><svg class="i"><use href="#i-coin"/></svg><span><span data-bind="startCredits">10</span> free credits, or a <span data-bind="trialDays">7</span>-day Pro trial</span></li>
+        <li><svg class="i"><use href="#i-coin"/></svg><span><span data-bind="startCredits">15</span> free credits every 7 days</span></li>
       </ul>
     </aside>
 
@@ -997,11 +996,10 @@
 <script>
 
   // ==========================================================================
-  // PUBLIC CONFIG (safe in the browser: publishable Supabase key + Paystack public key)
+  // PUBLIC CONFIG (safe in the browser: Supabase publishable key)
   // ==========================================================================
   const SUPABASE_URL = "https://taxccodqdwzjcahqxeul.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_XcSC_32kIuWlIn6oe_VQ4w_zmUfWTqB";
-  const PAYSTACK_PUBLIC_KEY = "pk_test_d383e7516a8b00904eccab72a2f9cdce002420a4";
 
   const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
   const $ = (id) => document.getElementById(id);
@@ -1011,9 +1009,9 @@
   const NOUN = { image: "images", music: "music", video: "videos", gif: "GIFs" };
   const DEFAULT_ME = {
     signedIn: false, credits: 0, unlimited: false, plan: "free",
-    proExpiresAt: null, trialEndsAt: null, trialAvailable: false,
+    creditsResetAt: null,
     costs: { image: 1, music: 2, video: 6, gif: 2 },
-    startCredits: 10, trialDays: 7, proDays: 30, priceKobo: 200000,
+    startCredits: 15, weeklyCredits: 15, weeklyResetDays: 7,
   };
 
   let session = null;
@@ -1206,11 +1204,7 @@
     const pill = $("planPill");
     let cls = "plan-pill", html;
     if (!me.signedIn) {
-      html = icon("sparkles") + "<span>" + me.startCredits + " free credits</span>";
-    } else if (me.plan === "pro") {
-      cls += " pro"; html = icon("crown") + "<span>Pro, " + daysLeft(me.proExpiresAt) + " days left</span>";
-    } else if (me.plan === "trial") {
-      cls += " trial"; html = icon("crown") + "<span>Trial, " + daysLeft(me.trialEndsAt) + " days left</span>";
+      html = icon("sparkles") + "<span>" + me.weeklyCredits + " free weekly credits</span>";
     } else {
       const lowest = Math.min.apply(null, Object.values(me.costs));
       if (me.credits < lowest) cls += " low";
@@ -1218,7 +1212,7 @@
     }
     pill.className = cls;
     pill.innerHTML = html;
-    if (lastCredits !== null && me.signedIn && me.credits !== lastCredits && me.plan === "free") {
+    if (lastCredits !== null && me.signedIn && me.credits !== lastCredits) {
       pill.classList.add("pop");
       setTimeout(() => pill.classList.remove("pop"), 500);
     }
@@ -1241,57 +1235,32 @@
     $("avatar").textContent = name.charAt(0).toUpperCase();
     $("accName").textContent = name;
     $("accBtn").textContent = user ? "Sign out" : "Sign in";
-    let sub = "Chat only";
-    if (user) {
-      if (me.plan === "pro") sub = "Pro, " + daysLeft(me.proExpiresAt) + " days left";
-      else if (me.plan === "trial") sub = "Trial, " + daysLeft(me.trialEndsAt) + " days left";
-      else sub = me.credits + (me.credits === 1 ? " credit" : " credits");
-    }
+    let sub = user ? me.credits + (me.credits === 1 ? " credit" : " credits") : "Chat only";
     $("accSub").textContent = sub;
   }
 
   // ==========================================================================
-  // UPGRADE (credits, trial, Pro)
+  // FREE WEEKLY CREDITS
   // ==========================================================================
   function renderUpgrade() {
-    const price = fmtMoney(me.priceKobo);
     const costs = Object.keys(me.costs).map((k) =>
       "<li><span>" + LABEL[k] + "</span><b>" + me.costs[k] + (me.costs[k] === 1 ? " credit" : " credits") + "</b></li>"
     ).join("");
-
-    let status;
-    if (!me.signedIn) {
-      status = '<div class="status">' + icon("sparkles") + "<span>Create a free account to get " + me.startCredits + " credits.</span></div>";
-    } else if (me.plan === "pro") {
-      status = '<div class="status pearl">' + icon("crown") + "<span>Pro is active until " + fmtDate(me.proExpiresAt) + ". Everything is unlimited.</span></div>";
-    } else if (me.plan === "trial") {
-      status = '<div class="status pearl">' + icon("crown") + "<span>Your trial runs until " + fmtDate(me.trialEndsAt) + ". Everything is unlimited.</span></div>";
-    } else {
-      status = '<div class="status">' + icon("coin") + "<span>You have " + me.credits + (me.credits === 1 ? " credit" : " credits") + " left.</span></div>";
-    }
-
+    const allowance = me.weeklyCredits || me.startCredits || 15;
+    const status = me.signedIn
+      ? '<div class="status">' + icon("coin") + "<span>You have " + me.credits + (me.credits === 1 ? " credit" : " credits") + " remaining.</span></div>"
+      : '<div class="status">' + icon("sparkles") + "<span>Create a free account to receive " + allowance + " credits.</span></div>";
     const note = upgradeNote ? '<div class="banner">' + escapeHtml(upgradeNote) + "</div>" : "";
-    const proLabel = me.plan === "pro" ? "Add " + me.proDays + " more days" : "Upgrade to Pro";
-
-    let trial = "";
-    if (me.signedIn && me.trialAvailable) {
-      trial = '<div class="trial-box"><p><b>Try Pro free for ' + me.trialDays + " days.</b> Unlimited images, music, video and GIFs. No payment needed.</p>" +
-        '<button class="btn btn-quiet" data-action="start-trial">Start ' + me.trialDays + "-day trial</button></div>";
-    } else if (!me.signedIn) {
-      trial = '<div class="trial-box"><p><b>Try Pro free for ' + me.trialDays + " days</b> after you create an account.</p>" +
-        '<button class="btn btn-quiet" data-action="open-auth">Create free account</button></div>';
-    }
-
+    const signup = !me.signedIn
+      ? '<button class="btn btn-primary" data-action="open-auth">Create free account</button>'
+      : "";
     $("upgradeBody").innerHTML =
-      '<h2 id="upgradeTitle">Create without limits</h2>' +
-      '<p class="sub">Chat is always free. Media uses credits, or go unlimited with Pro.</p>' +
+      '<h2 id="upgradeTitle">Neptune credits</h2>' +
+      '<p class="sub">Chat is free. Media generation uses credits.</p>' +
       note + status +
-      '<div class="plan-box"><div class="price">' + price + " <small>for " + me.proDays + " days</small></div>" +
-      '<ul class="perks"><li>' + icon("check") + "<span>Unlimited images, music, video and GIFs</span></li>" +
-      "<li>" + icon("check") + "<span>Unlimited chat</span></li>" +
-      "<li>" + icon("check") + "<span>Pay once. Pro does not renew by itself.</span></li></ul>" +
-      '<button class="btn btn-pearl" data-action="buy-pro">' + proLabel + " for " + price + "</button></div>" +
-      trial +
+      '<div class="trial-box"><p><b>' + allowance + ' free credits every ' + (me.weeklyResetDays || 7) +
+      ' days.</b> Unused credits do not roll over. Your balance refreshes automatically every seven days.</p>' +
+      signup + '</div>' +
       '<p class="costs-title">Credit costs</p><ul class="costs">' + costs + "</ul>";
   }
 
@@ -1299,47 +1268,6 @@
     upgradeNote = note || "";
     renderUpgrade();
     openModal("upgradeModal");
-  }
-
-  async function startTrial(btn) {
-    setBusy(btn, true);
-    try {
-      const res = await api("/api/trial", { method: "POST", body: "{}" });
-      const data = await res.json();
-      if (!res.ok) { toast(data.error || "Could not start the trial.", "error"); return; }
-      me = Object.assign({}, DEFAULT_ME, data);
-      renderAll();
-      toast("Your " + me.trialDays + "-day trial has started.", "ok");
-    } catch (err) { toast("Could not start the trial. Try again.", "error"); }
-    finally { setBusy(btn, false); }
-  }
-
-  function startPaystackCheckout() {
-    if (!session) { closeModal("upgradeModal"); openAuth("signup", "Create an account first so Pro is added to it."); return; }
-    const handler = PaystackPop.setup({
-      key: PAYSTACK_PUBLIC_KEY,
-      email: session.user.email,
-      amount: me.priceKobo,
-      currency: "NGN",
-      ref: "NEP_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
-      metadata: { user_id: session.user.id, plan: "neptune_pro_30_days" },
-      callback: function () {
-        closeModal("upgradeModal");
-        toast("Payment received. Activating Pro.", "ok");
-        pollUpgrade();
-      },
-    });
-    handler.openIframe();
-  }
-
-  async function pollUpgrade() {
-    const before = me.proExpiresAt;
-    for (let i = 0; i < 8; i++) {
-      await sleep(2500);
-      await refreshMe();
-      if (me.plan === "pro" && me.proExpiresAt !== before) { toast("Pro is active. Create away.", "ok"); return; }
-    }
-    toast("Payment received. Pro will appear shortly. Refresh if it does not.", "");
   }
 
   // ==========================================================================
@@ -2716,8 +2644,6 @@
     "email-code": emailMeCode,
     "verify-back": () => showView(pendingPurpose === "signup" ? "signup" : pendingPurpose === "reset" ? "forgot" : "signin"),
     "skip-pass": () => { closeAuth(); toast("You can always sign in with an email code.", ""); },
-    "start-trial": startTrial,
-    "buy-pro": startPaystackCheckout,
     "open-auth": () => { closeModal("upgradeModal"); openAuth("signup"); },
 
     "open-settings": openSettings,
@@ -2929,7 +2855,7 @@
       }
       session = nextSession;
       if (event === "SIGNED_OUT") {
-        me = Object.assign({}, DEFAULT_ME, { costs: me.costs, startCredits: me.startCredits, trialDays: me.trialDays, proDays: me.proDays, priceKobo: me.priceKobo });
+        me = Object.assign({}, DEFAULT_ME, { costs: me.costs, startCredits: me.startCredits, weeklyCredits: me.weeklyCredits, weeklyResetDays: me.weeklyResetDays });
         renderAll();
         return;
       }

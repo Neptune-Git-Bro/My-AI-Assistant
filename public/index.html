@@ -2735,8 +2735,27 @@
     $("sidebar").classList.toggle("open", open);
     $("scrim").classList.toggle("show", open);
   }
-  function openModal(id) { toggleSidebar(false); $(id).classList.add("open"); }
-  function closeModal(id) { $(id).classList.remove("open"); }
+  let lastDialogTrigger = null;
+  function openModal(id) {
+    const modal = $(id);
+    if (!modal) return;
+    lastDialogTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    toggleSidebar(false);
+    modal.classList.add("open");
+    const dialog = modal.querySelector('[role="dialog"]') || modal;
+    const first = dialog.querySelector('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])');
+    if (first) requestAnimationFrame(() => first.focus());
+  }
+  function closeModal(id) {
+    const modal = $(id);
+    if (!modal) return;
+    modal.classList.remove("open");
+    if (lastDialogTrigger && document.contains(lastDialogTrigger)) {
+      const trigger = lastDialogTrigger;
+      lastDialogTrigger = null;
+      requestAnimationFrame(() => trigger.focus());
+    }
+  }
 
   function suggest(kind) {
     if (kind === "voice") openVoice();
@@ -2919,11 +2938,25 @@
   });
 
   document.addEventListener("keydown", (e) => {
+    const activeLayer = document.querySelector(".overlay.open, .sheet-overlay.open");
+    const dialog = activeLayer && activeLayer.querySelector('[role="dialog"]');
+    if (e.key === "Tab" && dialog) {
+      const focusable = Array.from(dialog.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])'))
+        .filter((el) => el.getClientRects().length > 0 && !el.hasAttribute("hidden"));
+      if (!focusable.length) { e.preventDefault(); dialog.focus(); return; }
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault(); first.focus();
+      }
+      return;
+    }
     if (e.key !== "Escape") return;
     if (voice.open) closeVoice();
     else if ($("sheet").classList.contains("open")) closeSheet();
     else if ($("authScreen").classList.contains("open")) closeAuth();
-    else document.querySelectorAll(".overlay.open").forEach((o) => o.classList.remove("open"));
+    else if (activeLayer && activeLayer.id) closeModal(activeLayer.id);
   });
 
   const promptEl = $("promptInput");

@@ -2183,6 +2183,7 @@
     } finally {
       isGenerating = false;
       $("actionBtn").disabled = false;
+      announceGenerationStatus("Neptune has finished responding.");
       saveChats(); renderMessages();
     }
   }

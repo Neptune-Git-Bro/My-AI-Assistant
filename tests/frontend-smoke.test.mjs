@@ -24,3 +24,20 @@ test("frontend defines the blue-violet Neptune palette", () => {
 test("splash is decorative to assistive technology", () => {
   assert.match(html, /class="splash" id="splash" aria-hidden="true"/);
 });
+
+test("mobile layout respects safe areas and viewport height", () => {
+  assert.match(html, /min-height:100dvh/);
+  assert.match(html, /env\(safe-area-inset-bottom\)/);
+  assert.match(html, /@media \(max-width:760px\)/);
+});
+
+test("mobile primary controls meet minimum touch target sizing", () => {
+  assert.match(html, /\.round \{ width:44px; height:44px; \}/);
+  assert.match(html, /\.icon-btn, \.modal-x \{ min-width:44px; min-height:44px; \}/);
+  assert.match(html, /\.nav-btn, \.theme-btn \{ min-height:44px; \}/);
+});
+
+test("mobile media content cannot overflow message width", () => {
+  assert.match(html, /\.message img, \.bubble img, \.msg-content img \{ max-width:100%; height:auto; \}/);
+  assert.match(html, /overflow-wrap:anywhere/);
+});

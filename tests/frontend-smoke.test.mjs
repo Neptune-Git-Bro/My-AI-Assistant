@@ -144,3 +144,21 @@ test("Neptune UI has real entrance, ambient and message animations", () => {
   assert.match(html, /@keyframes neptune-splash-aura/);
   assert.match(html, /prefers-reduced-motion\s*:\s*reduce/i);
 });
+
+test("Neptune uses a modern N identity instead of the old planet symbol", () => {
+  assert.match(html, /<symbol id="logo"[\s\S]*?linearGradient id="neptuneN"/);
+  assert.match(html, /class="splash-emblem" viewBox="0 0 36 36"/);
+});
+test("mobile layout is constrained to the device viewport", () => {
+  assert.match(html, /MOBILE-FIRST FIT \+ MODERN NEPTUNE MARK/);
+  assert.match(html, /overflow-x:hidden/);
+  assert.match(html, /max-height:calc\(100dvh - 16px/);
+  assert.match(html, /@media\(max-width:390px\)/);
+  assert.match(html, /@media\(max-height:700px\) and \(max-width:760px\)/);
+});
+test("modern Neptune mark has smooth motion and reduced-motion fallback", () => {
+  assert.match(html, /@keyframes neptune-mark-enter/);
+  assert.match(html, /@keyframes neptune-mark-breathe/);
+  assert.match(html, /@keyframes neptune-shimmer/);
+  assert.match(html, /prefers-reduced-motion\s*:\s*reduce/i);
+});

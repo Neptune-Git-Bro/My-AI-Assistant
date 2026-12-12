@@ -6,9 +6,9 @@ const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf
 
 test("frontend uses one cinematic Neptune splash", () => {
   assert.equal((html.match(/id="splash"/g) || []).length, 1);
-  assert.match(html, /class="splash-emblem"[^>]*src="\/neptune-emblem\.webp(?:\?[^"]*)?"/);
-  assert.match(html, /id="splashFallback"/);
-  assert.match(html, /onerror="this\.hidden=true/);
+  assert.match(html, /class="splash-emblem" viewBox="0 0 36 36"/);
+  assert.match(html, /<use href="#logo">/);
+  assert.doesNotMatch(html, /class="splash-emblem"[^>]*src=/);
 });
 
 test("frontend keeps reduced-motion support", () => {

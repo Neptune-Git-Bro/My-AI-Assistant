@@ -385,6 +385,90 @@
     .switch.on::after { transform: translateX(19px); background: var(--accent-ink); }
     .sheet-label { font-size: 13px; font-weight: 600; color: var(--text-3); margin: 14px 10px 4px; }
 
+    /* ======================= NEPTUNE INTERFACE POLISH ======================= */
+    .topbar {
+      position:relative;
+      background:color-mix(in srgb, var(--bg-0) 78%, transparent);
+      border-bottom:1px solid var(--line);
+      backdrop-filter:blur(18px);
+      -webkit-backdrop-filter:blur(18px);
+    }
+    .sidebar {
+      background:color-mix(in srgb, var(--sidebar) 94%, var(--accent) 6%);
+    }
+    .feed {
+      padding-top:18px;
+      padding-bottom:24px;
+      gap:26px;
+      scrollbar-width:thin;
+      scrollbar-color:var(--line-2) transparent;
+    }
+    .msg.assistant .bubble {
+      padding:12px 15px 14px;
+      border:1px solid color-mix(in srgb, var(--line) 76%, transparent);
+      border-radius:17px;
+      background:color-mix(in srgb, var(--surface) 56%, transparent);
+    }
+    .msg.user .bubble {
+      box-shadow:0 8px 24px rgba(0,0,0,.12);
+    }
+    .msg-actions { padding-left:5px; }
+    .msg-actions button {
+      width:36px;
+      height:36px;
+      border:1px solid transparent;
+    }
+    .msg-actions button:hover {
+      border-color:var(--line);
+      background:var(--surface-2);
+    }
+    .composer {
+      position:relative;
+      isolation:isolate;
+      padding-top:12px;
+    }
+    .composer::before {
+      content:"";
+      position:absolute;
+      z-index:-1;
+      inset:-22px 0 0;
+      background:linear-gradient(180deg, transparent, color-mix(in srgb, var(--bg-0) 94%, transparent) 34%);
+      pointer-events:none;
+    }
+    .pill {
+      background:color-mix(in srgb, var(--surface) 92%, transparent);
+      border-color:color-mix(in srgb, var(--line-2) 88%, var(--accent) 12%);
+      box-shadow:0 12px 36px rgba(0,0,0,.16);
+      backdrop-filter:blur(18px);
+      -webkit-backdrop-filter:blur(18px);
+    }
+    .pill:focus-within {
+      box-shadow:0 0 0 4px var(--accent-soft),0 14px 38px rgba(0,0,0,.18);
+    }
+    .round.solid {
+      box-shadow:0 5px 18px var(--accent-glow);
+    }
+    .sg {
+      background:color-mix(in srgb, var(--surface) 82%, transparent);
+      box-shadow:0 8px 24px rgba(0,0,0,.08);
+    }
+    .tile, .g-card, .account, .plan-pill {
+      transition:transform .18s var(--ease),border-color .2s,background .2s,box-shadow .2s;
+    }
+    .tile:hover, .g-card:hover {
+      border-color:color-mix(in srgb, var(--accent) 38%, var(--line));
+      box-shadow:0 10px 26px rgba(0,0,0,.12);
+    }
+    @media (max-width:760px) {
+      .feed { padding-top:12px; gap:20px; }
+      .msg.assistant .bubble { padding:10px 11px 12px; }
+      .composer { padding-top:8px; }
+      .composer::before { inset:-14px 0 0; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      .tile, .g-card, .account, .plan-pill { transition:none !important; }
+    }
+
     /* ======================= VOICE CHAT ======================= */
     .voice { position: fixed; inset: 0; z-index: 120; display: none; flex-direction: column; align-items: center; justify-content: space-between; padding: max(18px, env(safe-area-inset-top)) 22px calc(26px + env(safe-area-inset-bottom)); background: radial-gradient(120% 60% at 50% 112%, var(--glow), transparent 70%), var(--bg-0); }
     .voice.open { display: flex; animation: fade 0.25s ease-out; }

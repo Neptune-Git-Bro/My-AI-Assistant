@@ -111,3 +111,15 @@ test("cinematic splash dismisses independently within the five-second limit", ()
   assert.match(boot, /window\.setTimeout\(\(\) => \$\("splash"\)\.classList\.add\("gone"\), reduced \? 180 : 3900\)/);
   assert.doesNotMatch(boot, /await sleep\(Math\.max\(0, introDuration/);
 });
+
+test("main interface uses the polished glass surfaces and responsive message layout", () => {
+  assert.match(html, /NEPTUNE INTERFACE POLISH/);
+  assert.match(html, /backdrop-filter:blur\(18px\)/);
+  assert.match(html, /\.msg\.assistant \.bubble \{/);
+  assert.match(html, /@media \(max-width:760px\)/);
+});
+
+test("live voice chat never silently switches away from the selected Gemini voice", () => {
+  assert.match(html, /No phone-voice fallback was used/);
+  assert.doesNotMatch(html, /if \(data\.fallback\) \{ voice\.gemini = false/);
+});

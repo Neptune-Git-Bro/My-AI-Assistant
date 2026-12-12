@@ -2657,8 +2657,7 @@
 
   function suggest(kind) {
     if (kind === "voice") openVoice();
-    else if (kind === "image") selectMode("image");
-    else if (kind === "music") selectMode("music");
+    else if (["image", "music", "video", "gif"].includes(kind)) selectMode(kind);
     else {
       const input = $("promptInput");
       input.value = "Help me write ";

@@ -53,3 +53,9 @@ test("opening and closing a modal manages focus", () => {
   assert.match(html, /requestAnimationFrame\(\(\) => first\.focus\(\)\)/);
   assert.match(html, /requestAnimationFrame\(\(\) => trigger\.focus\(\)\)/);
 });
+
+test("keyboard users can skip navigation to the main application", () => {
+  assert.match(html, /class="skip-link" href="#mainContent"/);
+  assert.match(html, /<main class="main" id="mainContent" tabindex="-1">/);
+  assert.match(html, /\.skip-link:focus \{ transform:translateY\(0\); \}/);
+});

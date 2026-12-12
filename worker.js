@@ -433,13 +433,32 @@ function validateChatAttachments(input) {
   return { ok: true, parts };
 }
 
+// ---- OpenAI fallback (enabled only when an OpenAI API key is configured) ----
+async function callOpenAI(env, contents, system, think) {
+  if (!env.OPENAI_API_KEY) return { ok: false, error: "OpenAI fallback is not enabled." };
+  const messages = [{ role: "system", content: system }];
+  for (const item of contents) {
+    const text = (item.parts || []).map((part) => part && part.text ? part.text : "").filter(Boolean).join("\n");
+    if (!text) continue;
+    messages.push({ role: item.role === "model" ? "assistant" : "user", content: text });
+  }
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.OPENAI_API_KEY },
+    body: JSON.stringify({ model: think ? "gpt-4.1" : "gpt-4.1-mini", messages, max_completion_tokens: 4096 }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) return { ok: false, error: data && data.error && data.error.message ? data.error.message : "OpenAI request failed." };
+  const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+  return typeof text === "string" && text.trim() ? { ok: true, text: text.trim() } : { ok: false, error: "OpenAI returned an empty response." };
+}
 // ---- Chat (Gemini) ----------------------------------------------------------
 async function handleChat(env, opts) {
   const checked = validateChatAttachments(opts.attachments);
   if (!checked.ok) return jsonResponse({ error: checked.error }, checked.status);
 
-  if (!env.GEMINI_API_KEY) {
-    return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare." }, 500);
+  if (!env.GEMINI_API_KEY && !env.OPENAI_API_KEY) {
+    return jsonResponse({ error: "No AI provider is configured. Add Gemini or OpenAI billing credentials in Cloudflare." }, 500);
   }
 
   const parts = checked.parts;
@@ -452,15 +471,27 @@ async function handleChat(env, opts) {
   const model = opts.think ? CONFIG.GEMINI_THINK_MODEL : CONFIG.GEMINI_MODEL;
 
   let notice = "";
-  let result = await callGemini(env, model, opts.search ? { ...base, tools: [{ google_search: {} }] } : base);
+  let provider = "gemini";
+  let result = { ok: false, error: "Gemini is not configured." };
 
-  if (!result.ok && opts.search) {
-    notice = "Web search is not available on the current Google AI plan, so this answer comes from the model alone.";
-    result = await callGemini(env, model, base);
+  if (env.GEMINI_API_KEY) {
+    result = await callGemini(env, model, opts.search ? { ...base, tools: [{ google_search: {} }] } : base);
+    if (!result.ok && opts.search) notice = "Live web search was unavailable from Gemini; the fallback answer may not include live search results.";
+    if (!result.ok && opts.think && !opts.search) {
+      const standard = await callGemini(env, CONFIG.GEMINI_MODEL, base);
+      if (standard.ok) { result = standard; notice = "The advanced Gemini model was unavailable, so the standard Gemini model answered."; }
+    }
   }
-  if (!result.ok && opts.think) {
-    notice = notice || "Think harder was unavailable, so this used the standard model.";
-    result = await callGemini(env, CONFIG.GEMINI_MODEL, base);
+
+  // OpenAI fallback is billable and only enabled when its API key is configured.
+  // This fallback is text-only; inline image/PDF data stays on the Gemini path.
+  if (!result.ok && env.OPENAI_API_KEY && checked.parts.every((part) => typeof part.text === "string")) {
+    const fallback = await callOpenAI(env, contents, system, opts.think);
+    if (fallback.ok) {
+      provider = "openai";
+      return jsonResponse({ type: "text", text: fallback.text, sources: [], notice: [notice, "Neptune used its configured OpenAI fallback."].filter(Boolean).join(" "), provider });
+    }
+    return jsonResponse({ error: fallback.error, provider: "openai" }, 502);
   }
   if (!result.ok) return jsonResponse({ error: result.error }, 500);
 
@@ -473,7 +504,7 @@ async function handleChat(env, opts) {
     .slice(0, 5)
     .map((w) => ({ title: w.title || w.uri, uri: w.uri }));
 
-  return jsonResponse({ type: "text", text, sources, notice });
+  return jsonResponse({ type: "text", text, sources, notice, provider });
 }
 
 // ---- Voice (Gemini audio in, natural voice out) ---------------------------------

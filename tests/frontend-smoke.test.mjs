@@ -97,3 +97,17 @@ test("voice selection changes are announced accessibly", () => {
   assert.match(html, /id="voiceUsage" role="status" aria-live="polite" aria-atomic="true"/);
   assert.match(html, /Your selected .* Gemini voice is active\./);
 });
+test("approved Neptune emblem is present as a valid WebP asset", () => {
+  const emblem = readFileSync(new URL("../public/neptune-emblem.webp", import.meta.url));
+  assert.equal(emblem.subarray(0, 4).toString("ascii"), "RIFF");
+  assert.equal(emblem.subarray(8, 12).toString("ascii"), "WEBP");
+});
+
+test("cinematic splash dismisses independently within the five-second limit", () => {
+  const start = html.indexOf("async function boot()");
+  const end = html.indexOf("boot().catch", start);
+  assert.ok(start >= 0 && end > start);
+  const boot = html.slice(start, end);
+  assert.match(boot, /window\.setTimeout\(\(\) => \$\("splash"\)\.classList\.add\("gone"\), reduced \? 180 : 3900\)/);
+  assert.doesNotMatch(boot, /await sleep\(Math\.max\(0, introDuration/);
+});

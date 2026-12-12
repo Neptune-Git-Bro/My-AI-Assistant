@@ -3076,8 +3076,9 @@
   }
 
   async function boot() {
-    const started = Date.now();
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Dismiss the intro on its own deadline; auth/network work must never hold it open.
+    window.setTimeout(() => $("splash").classList.add("gone"), reduced ? 180 : 3900);
 
     $("wsCreateForm").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -3110,10 +3111,7 @@
     await refreshMe();
     route();
 
-    // One cinematic Neptune intro. Never replay it during in-app navigation.
-    const introDuration = reduced ? 180 : 3900;
-    await sleep(Math.max(0, introDuration - (Date.now() - started)));
-    $("splash").classList.add("gone");
+    // The independent splash deadline above is not tied to auth or network completion.
   }
 
   boot().catch(() => $("splash").classList.add("gone"));

@@ -538,7 +538,22 @@
       .splash-logo .moon { display: none; }
       .stars, .sky-stars { display: none; }
     }
-  </style>
+  
+    /* Neptune single-scene cinematic intro */
+    .splash { animation: none !important; background: radial-gradient(ellipse at 50% 48%, #10265b 0%, #07132d 38%, #020713 78%); }
+    .splash.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-intro { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:20px; animation:neptune-intro 3.65s cubic-bezier(.2,.72,.18,1) both; }
+    .splash-logo-wrap { width:clamp(142px,38vw,196px); aspect-ratio:1; display:grid; place-items:center; filter:drop-shadow(0 0 24px rgba(54,190,255,.38)) drop-shadow(0 0 48px rgba(111,64,255,.2)); }
+    .splash-logo { width:100%; height:100%; overflow:visible; animation:neptune-orbit 8s linear infinite; }
+    .splash-wordmark { color:#f4f7ff; font-family:var(--display); font-size:clamp(23px,6vw,30px); font-weight:750; letter-spacing:.16em; text-transform:uppercase; opacity:0; animation:neptune-wordmark .8s ease 1.15s forwards; text-shadow:0 0 22px rgba(93,174,255,.28); }
+    @keyframes neptune-intro { 0% { opacity:0; transform:scale(.58); filter:blur(9px); } 24% { opacity:1; filter:blur(0); } 72% { opacity:1; transform:scale(1.12); } 100% { opacity:1; transform:scale(1); } }
+    @keyframes neptune-wordmark { from { opacity:0; transform:translateY(9px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes neptune-orbit { to { transform:rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .splash-intro, .splash-logo, .splash-wordmark { animation:none !important; }
+      .splash-wordmark { opacity:1; }
+    }
+</style>
 </head>
 <body>
 
@@ -639,48 +654,11 @@
 <!-- Two-stage Splash: 1. Orbiting Neptune + Stars -> 2. Neptune Motto -->
 <div class="splash" id="splash" aria-hidden="true">
   <div class="stars"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>
-
-  <!-- Stage 1: Bold Neptune planet with orbiting Triton moon & rings -->
-  <div class="splash-stage stage-planet" id="splashStage1">
-    <svg class="splash-logo" viewBox="0 0 36 36">
-      <defs><clipPath id="planetClip"><circle cx="18" cy="18" r="9.4"/></clipPath></defs>
-      <g transform="rotate(-22 18 18)">
-        <ellipse class="ring" pathLength="1" cx="18" cy="18" rx="16.2" ry="5.5"/>
-        <g class="moon"><circle r="2.2" fill="#eafffb" opacity="0">
-          <animateMotion dur="2.8s" begin="1.1s" repeatCount="indefinite" path="M1.8,18 a16.2,5.5 0 1,0 32.4,0 a16.2,5.5 0 1,0 -32.4,0"/>
-          <animate attributeName="opacity" dur="2.8s" begin="1.1s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.5;0.52;0.98;1"/>
-        </circle></g>
-      </g>
-      <g class="planet">
-        <circle cx="18" cy="18" r="9.4" fill="url(#neptuneBody)"/>
-        <g clip-path="url(#planetClip)">
-          <g transform="rotate(-22 18 18)">
-            <path d="M7 13.8 Q18 11.4 29 13.8" fill="none" stroke="#99f6e4" stroke-width="1.5" stroke-linecap="round" opacity="0.85" />
-            <path d="M7 17.5 Q18 19.2 29 17.5" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" opacity="0.7" />
-            <path d="M8 21.4 Q18 23.6 28 21.4" fill="none" stroke="#0c4a6e" stroke-width="2.1" stroke-linecap="round" opacity="0.85" />
-            <ellipse cx="21.4" cy="18.6" rx="2.5" ry="1.45" fill="#091632" stroke="#38bdf8" stroke-width="0.6">
-              <animateTransform attributeName="transform" type="translate" from="-10 0" to="10 0" dur="3.4s" repeatCount="indefinite"/>
-            </ellipse>
-          </g>
-        </g>
-      </g>
-      <g class="front" transform="rotate(-22 18 18)">
-        <path class="knock" clip-path="url(#planetClip)" d="M1.8,18 a16.2,5.5 0 0,0 32.4,0"/>
-        <path class="front-ring" d="M1.8,18 a16.2,5.5 0 0,0 32.4,0"/>
-        <circle class="moon" r="2.2" fill="#eafffb" opacity="0">
-          <animateMotion dur="2.8s" begin="1.1s" repeatCount="indefinite" path="M1.8,18 a16.2,5.5 0 1,0 32.4,0 a16.2,5.5 0 1,0 -32.4,0"/>
-          <animate attributeName="opacity" dur="2.8s" begin="1.1s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.48;0.5;1"/>
-        </circle>
-      </g>
-    </svg>
-  </div>
-
-  <!-- Stage 2: Neptune + Motto Reveal -->
-  <div class="splash-stage stage-motto" id="splashStage2">
-    <svg class="motto-mark"><use href="#logo"/></svg>
-    <div class="motto-title">Neptune</div>
-    <p class="motto-line">Deep intelligence. Limitless creation.</p>
-    <div class="motto-bar"><i></i></div>
+  <div class="splash-intro" id="splashIntro">
+    <div class="splash-logo-wrap">
+      <svg class="splash-logo" viewBox="0 0 36 36" role="img" aria-label="Neptune"><use href="#logo"></use></svg>
+    </div>
+    <div class="splash-wordmark">Neptune</div>
   </div>
 </div>
 
@@ -2938,7 +2916,6 @@
   async function boot() {
     const started = Date.now();
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setTimeout(() => $("splash").classList.add("gone"), 6500);
 
     $("wsCreateForm").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -2971,14 +2948,9 @@
     await refreshMe();
     route();
 
-    // Stage 1: Orbiting Neptune planet + twinkling stars (~2.3s)
-    const stage1Time = reduced ? 200 : 2300;
-    await sleep(Math.max(0, stage1Time - (Date.now() - started)));
-    $("splashStage1").classList.add("stage-hidden");
-    $("splashStage2").classList.add("active");
-
-    // Stage 2: Neptune + "Deep intelligence. Limitless creation." (~1.9s)
-    await sleep(reduced ? 300 : 1900);
+    // One cinematic Neptune intro. Never replay it during in-app navigation.
+    const introDuration = reduced ? 250 : 3900;
+    await sleep(Math.max(0, introDuration - (Date.now() - started)));
     $("splash").classList.add("gone");
   }
 

@@ -74,3 +74,26 @@ test("generation progress is announced through a dedicated live status", () => {
 test("screen-reader-only utility remains visually hidden without display:none", () => {
   assert.match(html, /\.sr-only\s*\{[^}]*clip:rect\(0,0,0,0\)/s);
 });
+
+test("changing voice gender stops any currently playing voice audio", () => {
+  const start = html.indexOf("function setVoiceGender(gender)");
+  const end = html.indexOf("function browserSpeak(text)", start);
+  assert.ok(start >= 0 && end > start);
+  const handler = html.slice(start, end);
+  assert.match(handler, /stopSpeaking\(\)/);
+  assert.doesNotMatch(handler, /speechSynthesis\.cancel\(\)/);
+});
+
+test("changing the selected voice stops audio before applying the new voice", () => {
+  const start = html.indexOf('$("voiceSelect").addEventListener("change"');
+  const end = html.indexOf('$("otpInput").addEventListener("input"', start);
+  assert.ok(start >= 0 && end > start);
+  const handler = html.slice(start, end);
+  assert.match(handler, /stopSpeaking\(\);\s*selectedVoice = value;/);
+  assert.match(handler, /accountSet\("neptune_voice_name", selectedVoice\)/);
+});
+
+test("voice selection changes are announced accessibly", () => {
+  assert.match(html, /id="voiceUsage" role="status" aria-live="polite" aria-atomic="true"/);
+  assert.match(html, /Your selected .* Gemini voice is active\./);
+});

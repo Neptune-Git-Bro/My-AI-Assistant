@@ -539,6 +539,57 @@
       .stars, .sky-stars { display: none; }
     }
   
+    /* Neptune interface polish: consistent blue-violet identity and accessible focus */
+    :root {
+      --accent:#70c9ff;
+      --accent-ink:#07152c;
+      --accent-soft:rgba(90,160,255,.16);
+      --accent-glow:rgba(80,155,255,.38);
+      --pearl:#b89cff;
+      --pearl-soft:rgba(151,116,255,.16);
+      --glow:rgba(50,105,220,.42);
+      --glow-2:rgba(125,75,255,.16);
+      --wave:rgba(55,105,210,.16);
+      --wave-2:rgba(120,75,220,.09);
+    }
+    [data-theme="light"] {
+      --accent:#386fe8;
+      --accent-ink:#ffffff;
+      --accent-soft:rgba(56,111,232,.12);
+      --accent-glow:rgba(56,111,232,.25);
+      --pearl:#7958d6;
+      --pearl-soft:rgba(121,88,214,.12);
+      --glow:rgba(65,115,225,.18);
+      --glow-2:rgba(130,90,225,.10);
+      --wave:rgba(55,105,210,.09);
+      --wave-2:rgba(120,75,220,.05);
+    }
+    :where(button,a,input,textarea,select,[tabindex]):focus-visible {
+      outline:2px solid var(--accent);
+      outline-offset:3px;
+    }
+    .btn-primary {
+      background:linear-gradient(115deg,#4d91ff 0%,#7167f5 58%,#9b72ef 100%);
+      color:#fff;
+      border-color:transparent;
+      box-shadow:0 8px 24px rgba(91,112,245,.28);
+    }
+    .btn-primary:hover:not(:disabled) {
+      box-shadow:0 11px 30px rgba(91,112,245,.38);
+      filter:saturate(1.08);
+    }
+    .splash-fallback {
+      width:min(48vw,190px);
+      height:auto;
+      overflow:visible;
+      filter:drop-shadow(0 0 28px rgba(54,190,255,.42)) drop-shadow(0 0 58px rgba(111,64,255,.26));
+    }
+    .splash-fallback[hidden] { display:none; }
+    .splash-emblem[hidden] { display:none; }
+    ::selection { background:rgba(112,201,255,.28); color:var(--text); }
+    @media (prefers-reduced-motion:reduce) {
+      .splash-intro,.splash-emblem,.splash-fallback { animation:none !important; }
+    }
     /* Neptune identity + single cinematic intro (latest approved direction) */
     :root {
       --accent:#70c9ff;
@@ -686,7 +737,8 @@
 <div class="splash" id="splash" aria-hidden="true">
   <div class="stars"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>
   <div class="splash-intro" id="splashIntro">
-    <img class="splash-emblem" src="/neptune-emblem.webp" alt="" fetchpriority="high" />
+    <svg class="splash-fallback" id="splashFallback" viewBox="0 0 36 36" role="presentation" hidden><use href="#logo"></use></svg>
+    <img class="splash-emblem" src="/neptune-emblem.webp" alt="" fetchpriority="high" onerror="this.hidden=true;document.getElementById('splashFallback').hidden=false" />
   </div>
 </div>
 

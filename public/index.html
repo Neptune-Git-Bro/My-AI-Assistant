@@ -680,6 +680,13 @@
     .skip-link:focus { transform:translateY(0); }
     #mainContent:focus { outline:none; }
 
+
+    .sr-only {
+      position:absolute !important; width:1px !important; height:1px !important;
+      padding:0 !important; margin:-1px !important; overflow:hidden !important;
+      clip:rect(0,0,0,0) !important; white-space:nowrap !important; border:0 !important;
+    }
+
 </style>
 </head>
 <body>
@@ -942,7 +949,7 @@
       </div>
     </header>
 
-    <section class="feed" id="feed"></section>
+    <section class="feed" id="feed" role="region" aria-label="Conversation" aria-live="off"></section>
 
     <div class="composer">
       <div class="chips-row" id="chipsRow" hidden></div>
@@ -1115,6 +1122,7 @@
   </div>
 </div>
 
+<div class="sr-only" id="generationStatus" role="status" aria-live="polite" aria-atomic="true"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script>
@@ -1891,7 +1899,21 @@
     if (!chat || !chat.messages.length) renderMessages();
   }
 
+  function announceGenerationStatus(message) {
+    const status = $("generationStatus");
+    if (status) status.textContent = message || "";
+  }
+
   function showTyping(mode) {
+    const statusLabels = {
+      chat: "Neptune is thinking.",
+      image: "Neptune is creating your image.",
+      music: "Neptune is composing your music.",
+      video: "Neptune is rendering your video.",
+      gif: "Neptune is animating your GIF.",
+    };
+    announceGenerationStatus(statusLabels[mode] || "Neptune is working.");
+
     const labels = {
       chat: "Thinking",
       image: "Painting your image",
@@ -2110,6 +2132,7 @@
     } finally {
       isGenerating = false;
       $("actionBtn").disabled = false;
+      announceGenerationStatus("Neptune has finished responding.");
       saveChats(); renderMessages();
     }
   }

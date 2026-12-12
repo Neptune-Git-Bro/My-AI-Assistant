@@ -6,7 +6,7 @@ const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf
 
 test("frontend uses one cinematic Neptune splash", () => {
   assert.equal((html.match(/id="splash"/g) || []).length, 1);
-  assert.match(html, /class="splash-emblem"[^>]*src="\/neptune-emblem\.webp"/);
+  assert.match(html, /class="splash-emblem"[^>]*src="\/neptune-emblem\.webp(?:\?[^"]*)?"/);
   assert.match(html, /id="splashFallback"/);
   assert.match(html, /onerror="this\.hidden=true/);
 });
@@ -122,4 +122,25 @@ test("main interface uses the polished glass surfaces and responsive message lay
 test("live voice chat never silently switches away from the selected Gemini voice", () => {
   assert.match(html, /No phone-voice fallback was used/);
   assert.doesNotMatch(html, /if \(data\.fallback\) \{ voice\.gemini = false/);
+});
+
+
+test("complete Neptune visual refresh styles the auth experience and app shell", () => {
+  assert.match(html, /NEPTUNE COMPLETE VISUAL REFRESH 2026-12-12/);
+  assert.match(html, /neptune-build" content="ui-20261212-2/);
+  assert.match(html, /\.auth-modal \{[\s\S]*?border-radius:30px/);
+  assert.match(html, /\.auth-side::before[\s\S]*?neptune-emblem\.webp/);
+  assert.match(html, /\.auth-form \.input:focus/);
+  assert.match(html, /\.home-top h1[\s\S]*?background-clip:text/);
+  assert.match(html, /\.msg\.user \.bubble[\s\S]*?linear-gradient/);
+  assert.match(html, /\.pill:focus-within[\s\S]*?box-shadow/);
+});
+
+test("Neptune UI has real entrance, ambient and message animations", () => {
+  assert.match(html, /@keyframes neptune-auth-enter/);
+  assert.match(html, /@keyframes neptune-auth-float/);
+  assert.match(html, /@keyframes neptune-home-float/);
+  assert.match(html, /@keyframes neptune-message-in/);
+  assert.match(html, /@keyframes neptune-splash-aura/);
+  assert.match(html, /prefers-reduced-motion\s*:\s*reduce/i);
 });

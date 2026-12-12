@@ -41,3 +41,15 @@ test("mobile media content cannot overflow message width", () => {
   assert.match(html, /\.message img, \.bubble img, \.msg-content img \{ max-width:100%; height:auto; \}/);
   assert.match(html, /overflow-wrap:anywhere/);
 });
+
+test("modal keyboard navigation traps focus and supports Escape", () => {
+  assert.match(html, /if \(e\.key === "Tab" && dialog\)/);
+  assert.match(html, /e\.shiftKey && \(document\.activeElement === first/);
+  assert.match(html, /else if \(activeLayer && activeLayer\.id\) closeModal\(activeLayer\.id\)/);
+});
+
+test("opening and closing a modal manages focus", () => {
+  assert.match(html, /lastDialogTrigger = document\.activeElement/);
+  assert.match(html, /requestAnimationFrame\(\(\) => first\.focus\(\)\)/);
+  assert.match(html, /requestAnimationFrame\(\(\) => trigger\.focus\(\)\)/);
+});

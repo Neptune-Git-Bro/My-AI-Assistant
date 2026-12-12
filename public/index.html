@@ -452,6 +452,11 @@
     .gallery-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
     .g-card { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
     .g-card img { width: 100%; height: 120px; object-fit: cover; display: block; }
+    .g-preview { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+    .g-preview:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+    .gallery-preview-modal { width: min(94vw, 900px); max-height: 90vh; overflow: auto; }
+    .gallery-preview-image { display: block; width: 100%; max-height: 68vh; object-fit: contain; border-radius: 12px; background: #020b17; }
+    .gallery-preview-prompt { color: var(--text-2); font-size: 13px; margin-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .g-card p { padding: 6px 9px; font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .g-empty { grid-column: 1 / -1; text-align: center; color: var(--text-3); padding: 26px 0; font-size: 14px; }
 
@@ -898,6 +903,15 @@
     <h2 id="galleryTitle">Gallery</h2>
     <p class="sub">Images and GIFs you made on this device. Download the ones you want to keep.</p>
     <div class="gallery-grid" id="galleryGrid"></div>
+  </div>
+</div>
+
+<div class="overlay" id="galleryPreviewModal">
+  <div class="modal gallery-preview-modal" role="dialog" aria-modal="true" aria-labelledby="galleryPreviewTitle">
+    <button class="modal-x" data-action="close-modal" data-id="galleryPreviewModal" aria-label="Close image preview"><svg class="i"><use href="#i-x"/></svg></button>
+    <h2 id="galleryPreviewTitle">Created media</h2>
+    <img id="galleryPreviewImage" class="gallery-preview-image" alt="Your generated image" />
+    <p id="galleryPreviewPrompt" class="gallery-preview-prompt"></p>
   </div>
 </div>
 
@@ -1784,7 +1798,7 @@
   function renderGallery() {
     $("galleryCount").textContent = gallery.length;
     $("galleryGrid").innerHTML = gallery.length
-      ? gallery.map((g) => '<div class="g-card"><img src="' + escapeHtml(g.url) + '" alt="" loading="lazy" /><p>' + escapeHtml(g.prompt) + "</p></div>").join("")
+      ? gallery.map((g, i) => '<div class="g-card"><button type="button" class="g-preview" data-action="gallery-preview" data-i="' + i + '" aria-label="Preview created media"><img src="' + escapeHtml(g.url) + '" alt="" loading="lazy" /></button><p>' + escapeHtml(g.prompt) + "</p></div>").join("")
       : '<p class="g-empty">Nothing here yet. Images and GIFs you create will appear here.</p>';
   }
 
@@ -1971,7 +1985,7 @@
       } else {
         chat.messages.push({
           role: "assistant", text: data.text || "", mediaType: data.type, mediaUrl: data.mediaUrl || null,
-          sources: data.sources || [], notice: data.notice || "", provider: data.provider || "", provider: data.provider || "",
+          sources: data.sources || [], notice: data.notice || "", provider: data.provider || "",
         });
         if (data.mediaUrl && (data.type === "image" || data.type === "gif")) {
           gallery.unshift({ url: data.mediaUrl, prompt });
@@ -2641,6 +2655,13 @@
     "new-chat": createNewChat,
     "open-modal": (el) => openModal(el.dataset.id),
     "close-modal": (el) => closeModal(el.dataset.id),
+    "gallery-preview": (el) => {
+      const item = gallery[Number(el.dataset.i)];
+      if (!item || !item.url) return;
+      $("galleryPreviewImage").src = item.url;
+      $("galleryPreviewPrompt").textContent = item.prompt || "Created with Neptune";
+      openModal("galleryPreviewModal");
+    },
     "open-upgrade": () => (me.signedIn ? openUpgrade() : openAuth("signup")),
     theme: (el) => setTheme(el.dataset.pref),
     account: () => (session ? signOut() : openAuth("signin")),

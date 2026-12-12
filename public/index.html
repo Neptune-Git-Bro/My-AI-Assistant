@@ -566,12 +566,10 @@
       transition:opacity .72s cubic-bezier(.2,.7,.2,1),visibility .72s;
     }
     .splash.gone { opacity:0; visibility:hidden; pointer-events:none; }
-    .splash-intro { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:20px; animation:neptune-intro 3.65s cubic-bezier(.2,.72,.18,1) both; }
-    .splash-logo-wrap { width:clamp(142px,38vw,196px); aspect-ratio:1; display:grid; place-items:center; filter:drop-shadow(0 0 24px rgba(54,190,255,.38)) drop-shadow(0 0 48px rgba(111,64,255,.2)); }
-    .splash-logo { width:100%; height:100%; overflow:visible; animation:neptune-orbit 8s linear infinite; }
-    .splash-wordmark { color:#f4f7ff; font-family:var(--display); font-size:clamp(23px,6vw,30px); font-weight:750; letter-spacing:.16em; text-transform:uppercase; opacity:0; animation:neptune-wordmark .8s ease 1.15s forwards; text-shadow:0 0 22px rgba(93,174,255,.28); }
-    @keyframes neptune-intro { 0% { opacity:0; transform:scale(.58); filter:blur(9px); } 24% { opacity:1; filter:blur(0); } 72% { opacity:1; transform:scale(1.12); } 100% { opacity:1; transform:scale(1); } }
-    @keyframes neptune-wordmark { from { opacity:0; transform:translateY(9px); } to { opacity:1; transform:translateY(0); } }
+    .splash-intro { position:relative; z-index:2; display:grid; place-items:center; width:min(78vw,340px); aspect-ratio:1; animation:neptune-intro 3.55s cubic-bezier(.2,.72,.18,1) both; }
+    .splash-emblem { display:block; width:100%; height:100%; object-fit:contain; border-radius:50%; filter:drop-shadow(0 0 28px rgba(54,190,255,.42)) drop-shadow(0 0 58px rgba(111,64,255,.26)); animation:neptune-orbit 12s linear infinite; }
+    .splash-wordmark { display:none !important; }
+    @keyframes neptune-intro { 0% { opacity:0; transform:scale(.58); filter:blur(9px); } 22% { opacity:1; filter:blur(0); } 74% { opacity:1; transform:scale(1.16); } 100% { opacity:1; transform:scale(1.04); } }
     @keyframes neptune-orbit { to { transform:rotate(360deg); } }
     .voice .orb::before,.voice .orb::after { border-color:transparent; background:conic-gradient(from 0deg,#52d8ff,#7564ff,#c17bff,#52d8ff) border-box; -webkit-mask:linear-gradient(#fff 0 0) padding-box,linear-gradient(#fff 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
     .voice[data-state="listening"] .orb::before { opacity:.9; animation:neptune-listen 3s linear infinite; }
@@ -684,14 +682,11 @@
   </div>
 </div>
 
-<!-- Two-stage Splash: 1. Orbiting Neptune + Stars -> 2. Neptune Motto -->
+<!-- Single cinematic Neptune intro: approved planet emblem -->
 <div class="splash" id="splash" aria-hidden="true">
   <div class="stars"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>
   <div class="splash-intro" id="splashIntro">
-    <div class="splash-logo-wrap">
-      <svg class="splash-logo" viewBox="0 0 36 36" role="img" aria-label="Neptune"><use href="#logo"></use></svg>
-    </div>
-    <div class="splash-wordmark">Neptune</div>
+    <img class="splash-emblem" src="/neptune-emblem.webp" alt="" fetchpriority="high" />
   </div>
 </div>
 
@@ -2982,7 +2977,7 @@
     route();
 
     // One cinematic Neptune intro. Never replay it during in-app navigation.
-    const introDuration = reduced ? 250 : 3900;
+    const introDuration = reduced ? 180 : 3900;
     await sleep(Math.max(0, introDuration - (Date.now() - started)));
     $("splash").classList.add("gone");
   }

@@ -635,6 +635,40 @@
       .splash-intro,.splash-logo,.splash-wordmark,.voice .orb::before,.voice .orb::after { animation:none !important; }
       .splash-wordmark { opacity:1; }
     }
+
+    /* Mobile ergonomics: safe areas, readable controls, and resilient scrolling */
+    html { min-height:100%; }
+    body { min-height:100%; min-height:100dvh; overscroll-behavior-y:contain; }
+    .app { min-height:100dvh; }
+    .feed, .sidebar, .modal, .sheet { overscroll-behavior:contain; }
+    .feed { scrollbar-gutter:stable; }
+    .composer { padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(12px, env(safe-area-inset-right)); }
+    .pill textarea { min-width:0; overflow-y:auto; }
+    .message, .bubble, .msg-content { overflow-wrap:anywhere; }
+    .message img, .bubble img, .msg-content img { max-width:100%; height:auto; }
+    @media (max-width:760px) {
+      .sidebar { width:min(86vw, 320px); max-width:320px; }
+      .feed { padding-left:12px; padding-right:12px; }
+      .composer { padding-top:8px; padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+      .pill { gap:4px; padding:5px; }
+      .round { width:44px; height:44px; }
+      .icon-btn, .modal-x { min-width:44px; min-height:44px; }
+      .nav-btn, .theme-btn { min-height:44px; }
+      .home-top { padding-left:16px; padding-right:16px; }
+      .modal { width:calc(100vw - 24px); max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y:auto; }
+      .overlay { padding:12px; padding-top:max(12px, env(safe-area-inset-top)); padding-bottom:max(12px, env(safe-area-inset-bottom)); }
+      .sheet { max-height:calc(88dvh - env(safe-area-inset-bottom)); overflow-y:auto; padding-bottom:max(18px, env(safe-area-inset-bottom)); }
+    }
+    @media (max-width:380px) {
+      .composer { padding-left:8px; padding-right:8px; }
+      .pill textarea { font-size:15px; }
+      .round { width:42px; height:42px; }
+      .home-top h1 { font-size:28px; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      .sidebar, .pill, .round { transition:none !important; }
+    }
+
 </style>
 </head>
 <body>

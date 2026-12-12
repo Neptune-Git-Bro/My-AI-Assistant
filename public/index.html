@@ -669,9 +669,21 @@
       .sidebar, .pill, .round { transition:none !important; }
     }
 
+
+    .skip-link {
+      position:fixed; z-index:300; top:12px; left:12px;
+      padding:10px 14px; border-radius:10px;
+      background:var(--accent); color:var(--accent-ink);
+      font-weight:700; text-decoration:none;
+      transform:translateY(-160%); transition:transform .18s ease;
+    }
+    .skip-link:focus { transform:translateY(0); }
+    #mainContent:focus { outline:none; }
+
 </style>
 </head>
 <body>
+<a class="skip-link" href="#mainContent">Skip to main content</a>
 
 <!-- Icon sprite with bold realistic Neptune planet emblem -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -918,7 +930,7 @@
     </div>
   </aside>
 
-  <main class="main">
+  <main class="main" id="mainContent" tabindex="-1">
     <header class="topbar">
       <div class="tb-left">
         <button class="icon-btn menu-btn" data-action="sidebar" data-open="1" aria-label="Open menu"><svg class="i"><use href="#i-menu"/></svg></button>

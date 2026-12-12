@@ -1513,6 +1513,13 @@
     .auth-form .or{margin:19px 0 13px}
     .auth-form .switch-row{margin-top:19px;color:#aab8d5}
     .auth-form .link{color:#8bcfff}
+    .guest-entry{margin-top:17px;text-align:center}
+    .guest-divider{display:flex;align-items:center;gap:12px;margin:0 0 12px;color:#8290aa;font-size:11px}
+    .guest-divider::before,.guest-divider::after{content:"";height:1px;flex:1;background:rgba(148,163,184,.18)}
+    .guest-btn{width:100%;min-height:44px;border:1px solid rgba(116,190,255,.3);color:#d9edff;background:rgba(61,126,190,.09)}
+    .guest-btn:hover{background:rgba(61,126,190,.16);border-color:rgba(116,190,255,.55)}
+    .guest-note{margin:8px 0 0;color:#8290aa;font-size:11px}
+
     @media(max-width:760px){
       #authScreen{padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
       .auth-modal{width:100%;max-width:430px;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin:auto;border-radius:21px}
@@ -1653,7 +1660,7 @@
           <h2 class="auth-title">Welcome back</h2>
           <p class="auth-sub">Sign in with your email and password, or get a one-time code.</p>
         </div>
-        <div data-views="signup">
+        <div data-views="signup" hidden>
           <h2 class="auth-title">Create your account</h2>
           <p class="auth-sub">Verify your email with a code first, then set your password.</p>
         </div>
@@ -1673,7 +1680,7 @@
         </form>
 
         <!-- Create account: email first -> verify OTP -> set password -->
-        <form data-form="signup" data-views="signup" novalidate>
+        <form data-form="signup" data-views="signup" novalidate hidden>
           <div class="field"><label for="suName">Name</label><input class="input" id="suName" type="text" autocomplete="name" placeholder="Your name" /></div>
           <div class="field"><label for="suEmail">Email</label><input class="input" id="suEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required /></div>
           <button class="btn btn-primary" type="submit">Send verification code</button>
@@ -1688,10 +1695,17 @@
           </div>
         </div>
         <p class="switch-row" data-views="signin">New to Neptune? <button type="button" class="link" data-action="auth-view" data-view="signup">Create an account</button></p>
-        <p class="switch-row" data-views="signup">Already have an account? <button type="button" class="link" data-action="auth-view" data-view="signin">Sign in</button></p>
+        <div class="guest-entry" data-views="signin">
+          <div class="guest-divider"><span>or</span></div>
+          <button type="button" class="btn btn-quiet guest-btn" data-action="continue-guest">
+            Continue as Guest
+          </button>
+          <p class="guest-note">No account needed. Start chatting right away.</p>
+        </div>
+        <p class="switch-row" data-views="signup" hidden>Already have an account? <button type="button" class="link" data-action="auth-view" data-view="signin">Sign in</button></p>
 
         <!-- Step 2: enter the emailed OTP code -->
-        <form data-form="verify" data-views="verify" novalidate>
+        <form data-form="verify" data-views="verify" novalidate hidden>
           <div class="mail-badge"><svg class="i"><use href="#i-mail"/></svg></div>
           <h2 class="auth-title">Check your email</h2>
           <p class="auth-sub" id="verifySub"></p>
@@ -1704,7 +1718,7 @@
         </form>
 
         <!-- Step 3: choose a password AFTER the OTP is verified -->
-        <form data-form="setpass" data-views="setpass" novalidate>
+        <form data-form="setpass" data-views="setpass" novalidate hidden>
           <div class="mail-badge"><svg class="i"><use href="#i-lock"/></svg></div>
           <h2 class="auth-title" id="spTitle">Create your password</h2>
           <p class="auth-sub" id="spSub"></p>
@@ -1720,7 +1734,7 @@
         </form>
 
         <!-- Forgot password: email OTP first, then set new password -->
-        <form data-form="forgot" data-views="forgot" novalidate>
+        <form data-form="forgot" data-views="forgot" novalidate hidden>
           <h2 class="auth-title">Reset your password</h2>
           <p class="auth-sub">Enter your email. We will send a code first, then you can set a new password.</p>
           <div class="field"><label for="fgEmail">Email</label><input class="input" id="fgEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required /></div>
@@ -2286,6 +2300,7 @@
   }
 
   function route() {
+    showView("signin");
     if (!holdAuth) $("authScreen").classList.remove("open");
   }
 
@@ -3683,6 +3698,17 @@
 
     "auth-view": (el) => showView(el.dataset.view),
     "close-auth": closeAuth,
+    "continue-guest": () => {
+      if (session && session.user) {
+        toast("You are already signed in.", "");
+        closeAuth();
+        return;
+      }
+      closeAuth();
+      if (activeStorageUserId !== "guest") loadAccountState(null);
+      renderAccount();
+      toast("You are continuing as a guest.", "");
+    },
     "toggle-pass": togglePass,
     oauth: (el) => oauth(el.dataset.provider),
     resend: resendCode,

@@ -171,3 +171,26 @@ test("authentication opens as one centered screen with one active view", () => {
   assert.match(html, /function showView\(view\)/);
   assert.match(html, /el.hidden = el.dataset.views.split\(" "\).indexOf\(view\) === -1/);
 });
+
+
+test("authentication markup hides every non-sign-in view before JavaScript runs", () => {
+  const viewTags = [...html.matchAll(/<([a-z][\w-]*)\b([^>]*\bdata-views="([^"]+)"[^>]*)>/gi)];
+  assert.ok(viewTags.length >= 8, "expected all authentication view groups");
+  for (const [, tag, attrs, views] of viewTags) {
+    if (!views.split(/\s+/).includes("signin")) {
+      assert.match(attrs, /\shidden(?:\s|$)/, tag + " view " + views + " should start hidden");
+    }
+  }
+});
+
+test("boot route explicitly initializes the sign-in view", () => {
+  assert.match(html, /function route\(\) \{\s*showView\("signin"\);/);
+});
+
+
+test("sign-in screen offers a working guest entry without requiring an account", () => {
+  assert.match(html, /class="guest-entry" data-views="signin"/);
+  assert.match(html, /data-action="continue-guest">[\s\S]*?Continue as Guest/);
+  assert.match(html, /"continue-guest": \(\) => \{/);
+  assert.match(html, /You are continuing as a guest\./);
+});

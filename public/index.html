@@ -1100,7 +1100,7 @@
         <label for="voiceSelect" style="display:block;font-weight:600;font-size:13px;margin-bottom:7px">Choose a voice</label>
         <select id="voiceSelect" class="voice-select" aria-label="Choose Neptune voice"></select>
       </div>
-      <p class="hint" id="voiceUsage" style="margin-top:10px">Your choice is saved on this device and used for Gemini voice previews, read-aloud and live voice chat. When you are signed in, Neptune will not silently switch to your phone’s unrelated voice if Gemini audio fails. Guests use the phone’s built-in voice. Voice requests are subject to a daily limit.</p>
+      <p class="hint" id="voiceUsage" role="status" aria-live="polite" aria-atomic="true" style="margin-top:10px">Your choice is saved on this device and used for Gemini voice previews, read-aloud and live voice chat. When you are signed in, Neptune will not silently switch to your phone’s unrelated voice if Gemini audio fails. Guests use the phone’s built-in voice. Voice requests are subject to a daily limit.</p>
     </div>
 
     <div class="set-pane" data-pane="data" hidden>
@@ -2365,8 +2365,8 @@
     selectedVoice = NEPTUNE_VOICES[gender][0];
     accountSet("neptune_voice_gender", voiceGender);
     accountSet("neptune_voice_name", selectedVoice);
+    stopSpeaking();
     renderVoiceSettings();
-    if (window.speechSynthesis) speechSynthesis.cancel();
   }
 
   function browserSpeak(text) {
@@ -3007,6 +3007,7 @@
   $("voiceSelect").addEventListener("change", (e) => {
     const value = e.target.value;
     if (!NEPTUNE_VOICES[voiceGender].includes(value)) return;
+    stopSpeaking();
     selectedVoice = value;
     accountSet("neptune_voice_name", selectedVoice);
     renderVoiceSettings();

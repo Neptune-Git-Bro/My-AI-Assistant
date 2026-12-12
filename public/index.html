@@ -8,8 +8,8 @@
   <meta property="og:title" content="Neptune AI Studio" />
   <meta property="og:description" content="Deep intelligence. Limitless creation." />
   <meta property="og:type" content="website" />
-  <meta name="theme-color" content="#020b17" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25' r='70%25'%3E%3Cstop offset='0%25' stop-color='%235eead4'/%3E%3Cstop offset='50%25' stop-color='%230ea5e9'/%3E%3Cstop offset='100%25' stop-color='%231e3a8a'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='36' height='36' rx='9' fill='%23040d1a'/%3E%3Ccircle cx='18' cy='18' r='9.5' fill='url(%23g)'/%3E%3Cpath d='M9.5 15.2 Q18 12.6 26.5 15.2' fill='none' stroke='%2399f6e4' stroke-width='1.5' stroke-linecap='round' opacity='.85'/%3E%3Cpath d='M10.5 20.6 Q18 22.8 25.5 20.6' fill='none' stroke='%230284c7' stroke-width='1.8' stroke-linecap='round' opacity='.8'/%3E%3Cellipse cx='21.5' cy='18.2' rx='2.2' ry='1.3' fill='%230f172a' opacity='.75'/%3E%3Cellipse cx='18' cy='18' rx='15.5' ry='5.2' transform='rotate(-22 18 18)' fill='none' stroke='%233fe0d0' stroke-width='2.4'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#07132d" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25' r='70%25'%3E%3Cstop offset='0%25' stop-color='%2370c9ff'/%3E%3Cstop offset='50%25' stop-color='%237c69f5'/%3E%3Cstop offset='100%25' stop-color='%23452c9a'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='36' height='36' rx='9' fill='%23040d1a'/%3E%3Ccircle cx='18' cy='18' r='9.5' fill='url(%23g)'/%3E%3Cpath d='M9.5 15.2 Q18 12.6 26.5 15.2' fill='none' stroke='%23a9e2ff' stroke-width='1.5' stroke-linecap='round' opacity='.85'/%3E%3Cpath d='M10.5 20.6 Q18 22.8 25.5 20.6' fill='none' stroke='%237c69f5' stroke-width='1.8' stroke-linecap='round' opacity='.8'/%3E%3Cellipse cx='21.5' cy='18.2' rx='2.2' ry='1.3' fill='%230f172a' opacity='.75'/%3E%3Cellipse cx='18' cy='18' rx='15.5' ry='5.2' transform='rotate(-22 18 18)' fill='none' stroke='%2370c9ff' stroke-width='2.4'/%3E%3C/svg%3E" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -118,10 +118,9 @@
     .waves svg:nth-child(2) path { fill: var(--wave-2); }
     @keyframes wave { to { transform: translateX(-50%); } }
 
-    /* ======================= TWO-STAGE SPLASH ======================= */
-    .splash { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; --accent: #3fe0d0; --accent-glow: rgba(63, 224, 208, 0.42); --bg-0: #020914; background: radial-gradient(circle at 50% 45%, #071e38 0%, #020914 74%); overflow: hidden; transition: opacity 0.6s var(--ease), visibility 0.6s; animation: splash-fallback 0.6s ease 6.5s forwards; }
-    .splash.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-    @keyframes splash-fallback { to { opacity: 0; visibility: hidden; } }
+    /* ======================= SINGLE CINEMATIC INTRO ======================= */
+    .splash { position:fixed; inset:0; z-index:300; display:grid; place-items:center; overflow:hidden; background:radial-gradient(ellipse at 50% 48%,#10265b 0%,#07132d 38%,#020713 78%); transition:opacity .72s var(--ease),visibility .72s; }
+    .splash.gone { opacity:0; visibility:hidden; pointer-events:none; }
 
     .stars { position: absolute; left: 50%; top: 50%; width: 0; height: 0; animation: star-orbit 65s linear infinite; }
     .stars i { position: absolute; left: 0; top: 0; border-radius: 50%; background: transparent; }
@@ -131,30 +130,7 @@
     @keyframes twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.2); } }
     @keyframes star-orbit { to { transform: rotate(360deg); } }
 
-    .splash-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; transition: opacity 0.55s var(--ease), transform 0.65s var(--ease); }
-    .splash-stage.stage-hidden { opacity: 0; transform: scale(0.94); pointer-events: none; }
-    .splash-stage.stage-motto { opacity: 0; transform: translateY(16px) scale(0.97); pointer-events: none; }
-    .splash-stage.stage-motto.active { opacity: 1; transform: translateY(0) scale(1); }
-
-    .splash-logo { position: relative; z-index: 1; width: 156px; height: 156px; overflow: visible; color: var(--accent); animation: glow-pulse 2.2s ease-in-out 0.6s infinite; }
-    .splash-logo .planet { transform-box: fill-box; transform-origin: center; animation: planet-in 0.75s var(--ease) both, planet-breathe 2.6s ease-in-out 0.8s infinite; }
-    .splash-logo .ring { fill: none; stroke: url(#ringGrad); stroke-width: 2.8; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: ring-draw 0.95s var(--ease) 0.25s forwards; }
-    .splash-logo .front { opacity: 0; animation: front-in 0.3s ease-out 1.15s forwards; }
-    .splash-logo .front path { fill: none; }
-    .splash-logo .knock { stroke: #030d1c; stroke-width: 5.4; }
-    .splash-logo .front-ring { stroke: url(#ringGrad); stroke-width: 2.8; stroke-linecap: round; }
-    @keyframes planet-in { from { transform: scale(0.3) rotate(-18deg); opacity: 0; } to { transform: none; opacity: 1; } }
-    @keyframes planet-breathe { 50% { transform: scale(1.06); } }
-    @keyframes ring-draw { 0% { stroke-dashoffset: 1; opacity: 0; } 8% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 1; } }
-    @keyframes front-in { to { opacity: 1; } }
-    @keyframes glow-pulse { 0%, 100% { filter: drop-shadow(0 0 10px rgba(63, 224, 208, 0.45)); } 50% { filter: drop-shadow(0 0 28px rgba(56, 189, 248, 0.8)); } }
-
-    .motto-mark { width: 64px; height: 64px; margin-bottom: 18px; filter: drop-shadow(0 0 18px rgba(63, 224, 208, 0.55)); }
-    .motto-title { font-family: var(--display); font-weight: 800; font-size: clamp(34px, 8vw, 48px); letter-spacing: -0.035em; line-height: 1.05; background: linear-gradient(135deg, #ffffff 15%, #5eead4 65%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 12px; }
-    .motto-line { font-family: var(--display); font-weight: 500; font-size: clamp(17px, 4.4vw, 22px); letter-spacing: -0.01em; color: #b8d4e8; max-width: 28ch; }
-    .motto-bar { width: 120px; height: 3px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 24px; }
-    .motto-bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #3fe0d0, #38bdf8); border-radius: 999px; transition: width 1.6s var(--ease); }
-    .stage-motto.active .motto-bar i { width: 100%; }
+    /* Legacy two-stage splash and motto styles intentionally removed. */
 
     /* ======================= BUTTONS & FIELDS ======================= */
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 16px; border-radius: 10px; border: 1px solid transparent; font-weight: 600; font-size: 15px; transition: transform 0.15s var(--ease), background 0.2s, border-color 0.2s, box-shadow 0.2s; position: relative; }
@@ -588,7 +564,9 @@
     .splash-emblem[hidden] { display:none; }
     ::selection { background:rgba(112,201,255,.28); color:var(--text); }
     @media (prefers-reduced-motion:reduce) {
-      .splash-intro,.splash-emblem,.splash-fallback { animation:none !important; }
+      .splash-intro,.splash-emblem,.splash-fallback,.stars,.stars i { animation:none !important; }
+      .sky::before,.sky::after,.sky-stars,.waves svg { animation:none !important; }
+      .splash { transition:none !important; }
     }
     /* Neptune identity + single cinematic intro (latest approved direction) */
     :root {

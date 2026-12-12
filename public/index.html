@@ -263,9 +263,11 @@
     .theme-btn { border: none; background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500; padding: 7px 4px; border-radius: 9px; display: flex; align-items: center; justify-content: center; gap: 5px; }
     .theme-btn .i { width: 14px; height: 14px; }
     .theme-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-    .account { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 10px; border-radius: 14px; border: 1px solid var(--line); }
+    .account { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 8px 9px 10px; border-radius: 15px; border: 1px solid var(--line); background: linear-gradient(135deg, var(--surface), transparent); transition: border-color .2s, background .2s; }
+    .account.signed-in { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); }
     .acc-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-family: var(--display); font-weight: 700; flex-shrink: 0; }
+    .avatar { position: relative; width: 36px; height: 36px; border-radius: 13px; display: grid; place-items: center; background: linear-gradient(145deg, #5eead4, #0284c7 62%, #312e81); color: #031522; box-shadow: 0 5px 16px rgba(14,165,233,.2); font-family: var(--display); font-weight: 800; flex-shrink: 0; }
+    .account.signed-in .avatar::after { content: ""; position: absolute; width: 8px; height: 8px; right: -2px; bottom: -2px; border: 2px solid var(--sidebar); border-radius: 50%; background: #4ade80; }
     .acc-meta { min-width: 0; }
     .acc-name { font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 118px; }
     .acc-sub { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 118px; }
@@ -305,10 +307,14 @@
     .home-top .logo { width: 58px; height: 58px; margin-bottom: 20px; animation: float 6s ease-in-out infinite; }
     @keyframes float { 50% { transform: translateY(-6px); } }
     .home-top h1 { font-family: var(--display); font-weight: 600; font-size: clamp(28px, 6.4vw, 40px); line-height: 1.15; letter-spacing: -0.03em; max-width: 14ch; margin: 0 auto; }
-    .suggest { width: 100%; max-width: 560px; display: flex; flex-direction: column; padding: 0 0 4px; }
-    .sg { display: flex; align-items: center; gap: 16px; padding: 14px 8px; background: none; border: none; text-align: left; font-size: 17px; border-radius: 14px; transition: background 0.2s; }
-    .sg:hover { background: var(--hover); }
-    .sg .i { width: 22px; height: 22px; color: var(--text-2); }
+    .home-kicker { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 13px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--accent); background: var(--accent-soft); font-size: 10px; font-weight: 800; letter-spacing: .14em; }
+    .home-kicker .i { width: 13px; height: 13px; }
+    .home-subtitle { max-width: 34ch; margin: 10px auto 0; color: var(--text-2); font-size: 14px; }
+    .suggest { width: 100%; max-width: 560px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; padding: 0 0 8px; }
+    .sg { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 12px 13px; background: color-mix(in srgb, var(--surface) 76%, transparent); border: 1px solid var(--line); text-align: left; font-size: 14px; font-weight: 600; border-radius: 15px; transition: transform .18s var(--ease), background .2s, border-color .2s; }
+    .sg:hover { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); transform: translateY(-2px); }
+    .sg .i { width: 20px; height: 20px; color: var(--accent); }
+    @media (max-width: 420px) { .suggest { gap: 7px; } .sg { padding: 10px 9px; gap: 8px; font-size: 12.5px; min-height: 54px; } }
 
     .msg { display: flex; gap: 12px; animation: arrive 0.3s ease-out; }
     .msg.user { justify-content: flex-end; }
@@ -555,21 +561,28 @@
     </clipPath>
 
     <symbol id="logo" viewBox="0 0 36 36">
-      <!-- Back half of bold tilted orbital ring -->
-      <ellipse cx="18" cy="18" rx="16.2" ry="5.5" transform="rotate(-22 18 18)" fill="none" stroke="url(#ringGrad)" stroke-width="2.7" />
-      <!-- Neptune ice-giant sphere -->
-      <circle cx="18" cy="18" r="9.4" fill="url(#neptuneBody)" />
-      <!-- Atmospheric wind bands & Great Dark Spot -->
-      <g clip-path="url(#neptuneSphereClip)">
-        <g transform="rotate(-22 18 18)">
-          <path d="M7 13.8 Q18 11.4 29 13.8" fill="none" stroke="#99f6e4" stroke-width="1.5" stroke-linecap="round" opacity="0.85" />
-          <path d="M7 17.5 Q18 19.2 29 17.5" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" opacity="0.7" />
-          <path d="M8 21.4 Q18 23.6 28 21.4" fill="none" stroke="#0c4a6e" stroke-width="2.1" stroke-linecap="round" opacity="0.85" />
-          <ellipse cx="21.4" cy="18.6" rx="2.5" ry="1.45" fill="#091632" stroke="#38bdf8" stroke-width="0.6" />
-        </g>
-      </g>
-      <!-- Front arc of orbital ring passing cleanly in front of the sphere -->
-      <path d="M 3.0 24.1 A 16.2 5.5 -22 0 0 33.0 11.9" fill="none" stroke="url(#ringGrad)" stroke-width="2.7" stroke-linecap="round" />
+      <defs>
+        <radialGradient id="neptuneCore" cx="32%" cy="24%" r="78%">
+          <stop offset="0%" stop-color="#d9fffb"/>
+          <stop offset="24%" stop-color="#5eead4"/>
+          <stop offset="62%" stop-color="#0ea5e9"/>
+          <stop offset="100%" stop-color="#172554"/>
+        </radialGradient>
+        <linearGradient id="neptuneOrbit" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#a7f3d0"/>
+          <stop offset="48%" stop-color="#38bdf8"/>
+          <stop offset="100%" stop-color="#818cf8"/>
+        </linearGradient>
+      </defs>
+      <circle cx="18" cy="18" r="10.2" fill="#071426" opacity=".55"/>
+      <circle cx="18" cy="18" r="8.8" fill="url(#neptuneCore)"/>
+      <path d="M9.5 14.2 Q18 11.8 26.5 14.2 M9.1 18 Q18 20.1 26.9 18 M10.2 21.5 Q18 23.4 25.8 21.5"
+        fill="none" stroke="#d7fffb" stroke-width="1.05" stroke-linecap="round" opacity=".72"/>
+      <path d="M5.4 22.8 C9.5 7.2 25.8 4.9 31.3 13.2 C35.4 19.4 25.8 28.4 13.2 29.2"
+        fill="none" stroke="url(#neptuneOrbit)" stroke-width="2.35" stroke-linecap="round"/>
+      <path d="M3.8 18.8 C7.1 11.5 15.1 7.5 22.2 8.3"
+        fill="none" stroke="#d9fffb" stroke-width="1.15" stroke-linecap="round" opacity=".9"/>
+      <circle cx="29.9" cy="13.7" r="1.55" fill="#d9fffb"/>
     </symbol>
 
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -1250,6 +1263,8 @@
     const user = session && session.user;
     const name = user ? ((user.user_metadata && user.user_metadata.full_name) || user.email || "Member") : "Guest";
     $("avatar").textContent = name.charAt(0).toUpperCase();
+    $("avatar").setAttribute("aria-label", user ? "Signed-in account" : "Guest account");
+    $("avatar").parentElement.parentElement.classList.toggle("signed-in", !!user);
     $("accName").textContent = name;
     $("accBtn").textContent = user ? "Sign out" : "Sign in";
     let sub = user ? me.credits + (me.credits === 1 ? " credit" : " credits") : "Chat only";
@@ -1706,11 +1721,13 @@
     const hello = name ? "Hi " + escapeHtml(name) + ", let\u2019s get into it" : "Hi, let\u2019s get into it";
     const row = (ico, label, kind) =>
       '<button class="sg" data-action="suggest" data-kind="' + kind + '">' + icon(ico) + "<span>" + label + "</span></button>";
-    return '<div class="home"><div class="home-top"><svg class="logo"><use href="#logo"/></svg><h1>' + hello + "</h1></div>" +
+    return '<div class="home"><div class="home-top"><svg class="logo"><use href="#logo"/></svg><div class="home-kicker">' + icon("sparkles") + ' YOUR CREATIVE WORKSPACE</div><h1>' + hello + "</h1><p class=\"home-subtitle\">Think clearly. Create boldly. Bring your ideas to life with Neptune.</p></div>" +
       '<div class="suggest">' +
       row("headphones", "Start a voice chat", "voice") +
       row("gallery", "Create an image", "image") +
       row("music", "Compose a track", "music") +
+      row("video", "Create a video", "video") +
+      row("gif", "Make an animated GIF", "gif") +
       row("pencil", "Write or edit", "write") +
       "</div></div>";
   }

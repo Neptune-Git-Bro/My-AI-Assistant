@@ -933,7 +933,7 @@
       <div class="mem-toggle-row">
         <div>
           <b>Saved memory</b>
-          <small>Let Neptune use your saved facts across chats</small>
+          <small id="memoryStatus">Let Neptune use your saved facts across chats</small>
         </div>
         <button type="button" class="switch on" id="swMemory" data-action="toggle-memory" aria-label="Toggle saved memory"></button>
       </div>
@@ -1657,14 +1657,19 @@
 
   function renderChatList() {
     const q = ($("chatSearch").value || "").toLowerCase();
-    const list = chats.filter((c) => (!c.workspaceId || c.workspaceId === activeWorkspaceId) && c.title.toLowerCase().indexOf(q) !== -1);
+    const list = chats.filter((c) => {
+      if (c.workspaceId && c.workspaceId !== activeWorkspaceId) return false;
+      const title = String(c.title || "Untitled chat").toLowerCase();
+      const body = (Array.isArray(c.messages) ? c.messages : []).map((m) => String(m.text || "")).join(" ").toLowerCase();
+      return !q || title.includes(q) || body.includes(q);
+    });
     $("chatList").innerHTML = list.length
       ? list.map((c) =>
           '<div class="chat-item' + (c.id === activeChatId ? " active" : "") + '" data-action="switch-chat" data-id="' + escapeHtml(c.id) + '">' +
           "<span>" + escapeHtml(c.title) + "</span>" +
           '<button class="chat-del" data-action="delete-chat" data-id="' + escapeHtml(c.id) + '" aria-label="Delete chat">' + icon("trash") + "</button></div>"
         ).join("")
-      : '<div class="empty-note">' + (q ? "No chats match your search." : "Your chats will show up here.") + "</div>";
+      : '<div class="empty-note">' + (q ? "No chats or messages match your search." : "Your chats will show up here.") + "</div>";
   }
 
   // ==========================================================================
@@ -2034,7 +2039,14 @@
   }
 
   function renderMemories() {
-    if ($("swMemory")) $("swMemory").classList.toggle("on", memoryEnabled);
+    if ($("swMemory")) {
+      $("swMemory").classList.toggle("on", memoryEnabled);
+      $("swMemory").setAttribute("aria-pressed", String(memoryEnabled));
+    }
+    const memoryStatus = $("memoryStatus");
+    if (memoryStatus) memoryStatus.textContent = memoryEnabled
+      ? savedMemories.length + " of 50 saved facts · Neptune can use these across chats"
+      : "Memory is off · Saved facts stay here but are not added to chat context";
     if (!$("memList")) return;
     $("memList").innerHTML = savedMemories.length
       ? savedMemories.map((item, idx) =>
@@ -2060,14 +2072,16 @@
   }
 
   function exportAllChats() {
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), workspaces, chats }, null, 2)], { type: "application/json" });
+    const backup = { schemaVersion: 2, exportedAt: new Date().toISOString(), workspaces, chats,
+      personalisation: { savedMemories, memoryEnabled, customInstructions }, preferences: { voiceGender, selectedVoice } };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = "neptune-chats-" + new Date().toISOString().slice(0, 10) + ".json";
     a.click();
     URL.revokeObjectURL(url);
-    toast("Chats exported.", "ok");
+    toast("Neptune backup exported, including chats, workspaces, memories and preferences.", "ok");
   }
 
   function clearAllChats() {
@@ -2679,10 +2693,14 @@
     },
     "add-memory": () => {
       const inp = $("memNewInput");
-      const val = inp ? inp.value.trim() : "";
-      if (!val) return;
+      const val = inp ? inp.value.trim().replace(/\s+/g, " ") : "";
+      if (!val) { toast("Enter a fact before saving it.", ""); if (inp) inp.focus(); return; }
+      if (savedMemories.some((item) => String(item).toLowerCase() === val.toLowerCase())) {
+        toast("That fact is already saved.", ""); if (inp) inp.select(); return;
+      }
+      if (savedMemories.length >= 50) { toast("You have reached the 50 saved-fact limit. Remove one before adding another.", "error"); return; }
       savedMemories.unshift(val);
-      accountSet("neptune_memories", JSON.stringify(savedMemories.slice(0, 50)));
+      accountSet("neptune_memories", JSON.stringify(savedMemories));
       inp.value = "";
       renderMemories();
       toast("Memory saved.", "ok");
@@ -2794,6 +2812,9 @@
     if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(hover: hover)").matches) { e.preventDefault(); sendMessage(); }
   });
   $("chatSearch").addEventListener("input", renderChatList);
+  $("memNewInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); const add = document.querySelector("[data-action=add-memory]"); if (add) add.click(); }
+  });
   $("voiceSelect").addEventListener("change", (e) => {
     const value = e.target.value;
     if (!NEPTUNE_VOICES[voiceGender].includes(value)) return;

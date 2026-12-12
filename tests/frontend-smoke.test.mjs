@@ -129,7 +129,7 @@ test("complete Neptune visual refresh styles the auth experience and app shell",
   assert.match(html, /NEPTUNE COMPLETE VISUAL REFRESH 2026-12-12/);
   assert.match(html, /neptune-build" content="ui-20261212-2/);
   assert.match(html, /\.auth-modal \{[\s\S]*?border-radius:30px/);
-  assert.match(html, /\.auth-side::before[\s\S]*?neptune-emblem\.webp/);
+  assert.match(html, /\.auth-side\{display:none!important\}/);
   assert.match(html, /\.auth-form \.input:focus/);
   assert.match(html, /\.home-top h1[\s\S]*?background-clip:text/);
   assert.match(html, /\.msg\.user \.bubble[\s\S]*?linear-gradient/);
@@ -161,4 +161,13 @@ test("modern Neptune mark has smooth motion and reduced-motion fallback", () => 
   assert.match(html, /@keyframes neptune-mark-breathe/);
   assert.match(html, /@keyframes neptune-shimmer/);
   assert.match(html, /prefers-reduced-motion\s*:\s*reduce/i);
+});
+
+
+test("authentication opens as one centered screen with one active view", () => {
+  assert.match(html, /class="auth-brand" aria-label="Neptune AI"/);
+  assert.match(html, /\.auth-modal\{[\s\S]*?width:min\(460px,100%\)/);
+  assert.match(html, /\.auth-side\{display:none!important\}/);
+  assert.match(html, /function showView\(view\)/);
+  assert.match(html, /el.hidden = el.dataset.views.split\(" "\).indexOf\(view\) === -1/);
 });

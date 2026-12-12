@@ -1485,6 +1485,56 @@
     }
     @media(prefers-reduced-motion:reduce){.splash-emblem,.home-top .logo,.msg,.auth-modal{animation:none!important}}
 
+
+    /* NEPTUNE SINGLE AUTH SCREEN: one compact card, one active auth view. */
+    #authScreen {
+      padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));
+      background:radial-gradient(ellipse at 18% 12%,rgba(70,115,255,.18),transparent 38%),radial-gradient(ellipse at 82% 88%,rgba(139,78,255,.15),transparent 42%),rgba(2,5,16,.88);
+    }
+    .auth-modal {
+      display:block;width:min(460px,100%);max-width:460px;
+      max-height:calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      overflow-x:hidden;overflow-y:auto;border-radius:24px;
+      background:linear-gradient(150deg,#101a36 0%,#080f22 72%);
+      border:1px solid rgba(148,174,255,.22);
+      box-shadow:0 28px 90px rgba(0,0,0,.58),0 0 36px rgba(75,111,220,.10);
+    }
+    .auth-side{display:none!important}
+    .auth-main{display:block;min-width:0;padding:34px 32px 30px;background:transparent}
+    .auth-form{width:100%;max-width:100%;padding:0}
+    .auth-brand{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 27px;color:#f5f7ff;font-family:var(--display);font-size:23px;font-weight:800;letter-spacing:-.035em}
+    .auth-brand-logo{display:block;width:38px;height:38px;padding:7px;border:1px solid rgba(139,220,255,.28);border-radius:12px;color:#8bdcff;background:rgba(105,157,255,.10);filter:drop-shadow(0 0 12px rgba(96,180,255,.32))}
+    .auth-title{text-align:center;color:#f5f7ff}
+    .auth-sub{text-align:center;color:#aab8d5;margin-bottom:22px}
+    .auth-form .field label{color:#c4cfea}
+    .auth-form .input{min-height:49px;color:#f5f7ff;background:#0a142b;border-color:rgba(148,174,255,.22)}
+    .auth-form .input:focus{border-color:#75caff;box-shadow:0 0 0 3px rgba(117,202,255,.13)}
+    .auth-form .btn-primary{min-height:49px;border-radius:12px;background:linear-gradient(110deg,#398dff,#7167f5 62%,#9569e9);box-shadow:0 9px 24px rgba(83,111,245,.22)}
+    .auth-form .or{margin:19px 0 13px}
+    .auth-form .switch-row{margin-top:19px;color:#aab8d5}
+    .auth-form .link{color:#8bcfff}
+    @media(max-width:760px){
+      #authScreen{padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+      .auth-modal{width:100%;max-width:430px;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin:auto;border-radius:21px}
+      .auth-main{padding:27px 21px 23px}
+      .auth-brand{margin-bottom:22px;font-size:21px}
+      .auth-brand-logo{width:34px;height:34px}
+      .auth-title{font-size:clamp(24px,6.5vw,29px)}
+      .auth-sub{font-size:13px;line-height:1.45;margin-bottom:17px}
+      .auth-form .field{margin-bottom:12px}
+      .auth-form .input,.auth-form .btn-primary{min-height:46px}
+      .auth-form .link-row{gap:8px;flex-wrap:wrap}
+      .auth-form .link-row .link{font-size:12px}
+    }
+    @media(max-height:700px) and (max-width:760px){
+      .auth-main{padding-top:17px;padding-bottom:17px}
+      .auth-brand{margin-bottom:14px}
+      .auth-sub{margin-bottom:11px}
+      .auth-form .field{margin-bottom:8px}
+      .auth-form .or{margin:10px 0 8px}
+      .auth-form .switch-row{margin-top:10px}
+    }
+
 </style>
 </head>
 <body>
@@ -1593,6 +1643,10 @@
 
     <section class="auth-main">
       <div class="auth-form">
+        <div class="auth-brand" aria-label="Neptune AI">
+          <svg class="auth-brand-logo" aria-hidden="true"><use href="#logo"/></svg>
+          <span>Neptune</span>
+        </div>
         <div class="banner" id="authBanner" hidden></div>
 
         <div data-views="signin">

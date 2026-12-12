@@ -539,9 +539,33 @@
       .stars, .sky-stars { display: none; }
     }
   
-    /* Neptune single-scene cinematic intro */
-    .splash { animation: none !important; background: radial-gradient(ellipse at 50% 48%, #10265b 0%, #07132d 38%, #020713 78%); }
-    .splash.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+    /* Neptune identity + single cinematic intro (latest approved direction) */
+    :root {
+      --accent:#70c9ff;
+      --accent-ink:#07152c;
+      --accent-soft:rgba(90,160,255,.16);
+      --accent-glow:rgba(80,155,255,.38);
+      --glow:rgba(50,105,220,.42);
+      --glow-2:rgba(125,75,255,.16);
+      --wave:rgba(55,105,210,.16);
+      --wave-2:rgba(120,75,220,.09);
+    }
+    [data-theme="light"] {
+      --accent:#386fe8;
+      --accent-ink:#ffffff;
+      --accent-soft:rgba(56,111,232,.12);
+      --accent-glow:rgba(56,111,232,.25);
+      --glow:rgba(65,115,225,.18);
+      --glow-2:rgba(130,90,225,.10);
+      --wave:rgba(55,105,210,.09);
+      --wave-2:rgba(120,75,220,.05);
+    }
+    .splash {
+      animation:none !important;
+      background:radial-gradient(ellipse at 50% 48%,#10265b 0%,#07132d 38%,#020713 78%);
+      transition:opacity .72s cubic-bezier(.2,.7,.2,1),visibility .72s;
+    }
+    .splash.gone { opacity:0; visibility:hidden; pointer-events:none; }
     .splash-intro { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:20px; animation:neptune-intro 3.65s cubic-bezier(.2,.72,.18,1) both; }
     .splash-logo-wrap { width:clamp(142px,38vw,196px); aspect-ratio:1; display:grid; place-items:center; filter:drop-shadow(0 0 24px rgba(54,190,255,.38)) drop-shadow(0 0 48px rgba(111,64,255,.2)); }
     .splash-logo { width:100%; height:100%; overflow:visible; animation:neptune-orbit 8s linear infinite; }
@@ -549,8 +573,17 @@
     @keyframes neptune-intro { 0% { opacity:0; transform:scale(.58); filter:blur(9px); } 24% { opacity:1; filter:blur(0); } 72% { opacity:1; transform:scale(1.12); } 100% { opacity:1; transform:scale(1); } }
     @keyframes neptune-wordmark { from { opacity:0; transform:translateY(9px); } to { opacity:1; transform:translateY(0); } }
     @keyframes neptune-orbit { to { transform:rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) {
-      .splash-intro, .splash-logo, .splash-wordmark { animation:none !important; }
+    .voice .orb::before,.voice .orb::after { border-color:transparent; background:conic-gradient(from 0deg,#52d8ff,#7564ff,#c17bff,#52d8ff) border-box; -webkit-mask:linear-gradient(#fff 0 0) padding-box,linear-gradient(#fff 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
+    .voice[data-state="listening"] .orb::before { opacity:.9; animation:neptune-listen 3s linear infinite; }
+    .voice[data-state="listening"] .orb::after { opacity:.42; animation:neptune-listen 5s linear infinite reverse; }
+    .voice[data-state="thinking"] .orb::before { opacity:.9; animation:neptune-think 1.5s ease-in-out infinite; }
+    .voice[data-state="thinking"] .orb::after { opacity:.5; animation:neptune-listen 2.8s linear infinite; }
+    .voice[data-state="speaking"] .orb::before { opacity:calc(.35 + var(--lvl,0) * .55); transform:scale(calc(1 + var(--lvl,0) * .8)); animation:neptune-listen 2.2s linear infinite; }
+    .voice[data-state="speaking"] .orb::after { opacity:calc(.18 + var(--lvl,0) * .4); transform:scale(calc(1 + var(--lvl,0) * 1.1)); }
+    @keyframes neptune-listen { to { transform:rotate(360deg); } }
+    @keyframes neptune-think { 0%,100% { transform:scale(.94) rotate(0deg); opacity:.42; } 50% { transform:scale(1.08) rotate(180deg); opacity:1; } }
+    @media (prefers-reduced-motion:reduce) {
+      .splash-intro,.splash-logo,.splash-wordmark,.voice .orb::before,.voice .orb::after { animation:none !important; }
       .splash-wordmark { opacity:1; }
     }
 </style>

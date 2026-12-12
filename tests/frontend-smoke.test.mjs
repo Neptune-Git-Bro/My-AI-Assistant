@@ -59,3 +59,18 @@ test("keyboard users can skip navigation to the main application", () => {
   assert.match(html, /<main class="main" id="mainContent" tabindex="-1">/);
   assert.match(html, /\.skip-link:focus \{ transform:translateY\(0\); \}/);
 });
+
+test("conversation region has a clear accessible label", () => {
+  assert.match(html, /<section class="feed" id="feed" role="region" aria-label="Conversation" aria-live="off"><\/section>/);
+});
+
+test("generation progress is announced through a dedicated live status", () => {
+  assert.match(html, /id="generationStatus" role="status" aria-live="polite" aria-atomic="true"/);
+  assert.match(html, /function announceGenerationStatus\(message\)/);
+  assert.match(html, /Neptune is thinking\./);
+  assert.equal((html.match(/announceGenerationStatus\("Neptune has finished responding\."\)/g) || []).length, 2);
+});
+
+test("screen-reader-only utility remains visually hidden without display:none", () => {
+  assert.match(html, /\.sr-only\s*\{[^}]*clip:rect\(0,0,0,0\)/s);
+});

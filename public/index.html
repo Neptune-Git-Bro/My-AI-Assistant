@@ -2057,9 +2057,9 @@
     <button class="row-item" data-action="toggle-think"><span class="ico"><svg class="i"><use href="#i-bulb"/></svg></span><span><b>Think harder</b><small>Slower, for tricky questions</small></span><span class="switch" id="swThink"></span></button>
     <p class="sheet-label">Create</p>
     <button class="row-item" data-action="create" data-mode="image"><span class="ico"><svg class="i"><use href="#i-gallery"/></svg></span><span><b>Create images</b><small>Describe it and Neptune draws it</small></span><span class="chip" data-cost="image">1</span></button>
-    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-video"/></svg></span><span><b>Create videos</b><small>Coming soon</small></span></button>
-    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-music"/></svg></span><span><b>Create music</b><small>Coming soon</small></span></button>
-    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-gif"/></svg></span><span><b>Create GIFs</b><small>Coming soon</small></span></button>
+    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-video"/></svg></span><span><b>Create videos</b><small>Media provider setup required</small></span></button>
+    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-music"/></svg></span><span><b>Create music</b><small>Media provider setup required</small></span></button>
+    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-gif"/></svg></span><span><b>Create GIFs</b><small>Media provider setup required</small></span></button>
   </div>
 </div>
 
@@ -3098,8 +3098,8 @@
     const hello = name ? "Hi " + escapeHtml(name) + ", let\u2019s get into it" : "Hi, let\u2019s get into it";
     const row = (ico, label, kind) => {
       const ready = ["voice", "image", "write"].includes(kind);
-      const suffix = ready ? ' data-action="suggest" data-kind="' + kind + '"' : ' disabled title="Coming soon"';
-      return '<button class="sg"' + suffix + '>' + icon(ico) + "<span>" + label + (ready ? "" : " · Coming soon") + "</span></button>";
+      const suffix = ready ? ' data-action="suggest" data-kind="' + kind + '"' : ' disabled title="Media provider setup required"';
+      return '<button class="sg"' + suffix + '>' + icon(ico) + "<span>" + label + (ready ? "" : " · Setup required") + "</span></button>";
     };
     return '<div class="home"><div class="home-top"><svg class="logo"><use href="#logo"/></svg><div class="home-kicker">' + icon("sparkles") + ' YOUR CREATIVE WORKSPACE</div><h1>' + hello + "</h1><p class=\"home-subtitle\">Think clearly. Create boldly. Bring your ideas to life with Neptune.</p></div>" +
       '<div class="suggest">' +

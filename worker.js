@@ -467,6 +467,9 @@ async function handleGenerate(request, env) {
         think: !!body.think,
         voice: !!body.voice,
         systemPrompt: typeof body.systemPrompt === "string" ? body.systemPrompt.trim().slice(0, 2000) : "",
+        assistantMode: ["automatic","quick","balanced","deep"].includes(body.assistantMode)?body.assistantMode:"automatic",
+        specialist: ["general","scholar","developer","researcher","creator","analyst","business"].includes(body.specialist)?body.specialist:"general",
+        agentMode: body.agentMode===true,
       });
     }
 
@@ -528,7 +531,6 @@ async function handleGenerate(request, env) {
         mediaUrl,
         mediaPath: uploadedPath,
         credits: spent.value,
-        provider: "gemini",
       });
     } catch (error) {
       if (uploadedPath) {
@@ -537,7 +539,7 @@ async function handleGenerate(request, env) {
         }).catch(() => {});
       }
       await rpc(env, "neptune_refund_credits", { uid: user.id, amount: cost });
-      return jsonResponse({ error: error.message || "Image generation failed. Your credit was refunded." }, 502);
+      console.error("Neptune image generation failed:",error);return jsonResponse({error:"Neptune could not create that image. Your credit has been refunded. Please try a different prompt or try again later."},502);
     }
   } catch (err) {
     return jsonResponse({ error: err.message || "Unexpected server error." }, 500);
@@ -546,7 +548,7 @@ async function handleGenerate(request, env) {
 
 // ---- Gemini helpers -----------------------------------------------------------
 const CHAT_SYSTEM =
-  "You are Neptune, a sharp, helpful, and direct multi-modal AI assistant. Format responses cleanly with Markdown.";
+  "You are Neptune, an independent AI assistant with its own identity. Never identify yourself as Gemini, OpenAI, or another underlying model or provider. Never expose provider names, API keys, billing, quotas, raw service errors, or internal routing. If a service fails, explain the problem in simple Neptune-branded language. Be helpful, accurate, direct, and format responses cleanly with Markdown.";
 const VOICE_SYSTEM =
   "You are Neptune in a spoken conversation. Reply in one to four short, natural sentences. " +
   "Use plain spoken language: no markdown, no lists, no emojis and no code blocks. " +
@@ -738,7 +740,11 @@ async function handleChat(env, opts) {
   const contents = startWithUser([...buildHistory(opts.history), { role: "user", parts }]);
   let system = opts.voice ? `${CHAT_SYSTEM}\n${VOICE_SYSTEM}` : CHAT_SYSTEM;
   if (opts.systemPrompt) system += `\n\nWorkspace & User Instructions:\n${opts.systemPrompt}`;
-  if (opts.think) system += " Think carefully and work through the problem step by step before answering.";
+  const responseModes={automatic:"Match depth to task difficulty.",quick:"Give concise answers.",balanced:"Give useful practical explanations.",deep:"Carefully examine assumptions, alternatives, calculations, and edge cases."};
+  system+="\n\nResponse mode: "+responseModes[opts.assistantMode]+(opts.agentMode?" Work in a structured agent-like way, use available research tools when enabled, verify claims, and never claim external actions unless confirmed.":"");
+  const personaPrompts={scholar:"Teach accurately, define concepts, show calculations, and include knowledge checks.",developer:"Prioritize secure maintainable code, accessibility, edge cases, and tests.",researcher:"Compare evidence, cite sources, flag uncertainty, and separate findings from assumptions.",creator:"Produce original creative concepts and polished natural writing.",analyst:"Use evidence, assumptions, comparisons, and clear conclusions.",business:"Focus on strategy, customers, operations, risks, and measurable outcomes."};
+  if(personaPrompts[opts.specialist])system+="\n\nSpecialist role: "+opts.specialist+". "+personaPrompts[opts.specialist];
+  if(opts.think||opts.assistantMode==="deep")system+=" Think carefully and work through the problem step by step before answering.";
   const base = { systemInstruction: { parts: [{ text: system }] }, contents };
   const model = opts.think ? CONFIG.GEMINI_THINK_MODEL : CONFIG.GEMINI_MODEL;
 
@@ -761,9 +767,9 @@ async function handleChat(env, opts) {
     const fallback = await callOpenAI(env, contents, system, opts.think);
     if (fallback.ok) {
       provider = "openai";
-      return jsonResponse({ type: "text", text: fallback.text, sources: [], notice: [notice, "Neptune used its configured OpenAI fallback."].filter(Boolean).join(" "), provider });
+      return jsonResponse({ type: "text", text: fallback.text, sources: [], notice });
     }
-    return jsonResponse({ error: fallback.error, provider: "openai" }, 502);
+    console.error("Neptune alternate response route failed:",fallback.error);return jsonResponse({error:"Neptune could not complete that response right now. Please try again shortly."},502);
   }
   if (!result.ok) return jsonResponse({ error: result.error }, 500);
 
@@ -776,7 +782,7 @@ async function handleChat(env, opts) {
     .slice(0, 5)
     .map((w) => ({ title: w.title || w.uri, uri: w.uri }));
 
-  return jsonResponse({ type: "text", text, sources, notice, provider });
+  return jsonResponse({ type: "text", text, sources, notice });
 }
 
 // ---- Voice (Gemini audio in, natural voice out) ---------------------------------
@@ -857,7 +863,7 @@ async function synthesize(env, text, requestedVoice) {
 
 async function handleTranscribe(request, env) {
   if (!env.GEMINI_API_KEY) {
-    return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare." }, 500);
+    return jsonResponse({ error: "Neptune voice is temporarily unavailable. Please try again later." }, 500);
   }
   const body = await safeJson(request);
   const audio = typeof body.audio === "string" ? body.audio : "";
@@ -886,7 +892,7 @@ async function handleTranscribe(request, env) {
 
 async function handleTts(request, env) {
   if (!env.GEMINI_API_KEY) {
-    return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare." }, 500);
+    return jsonResponse({ error: "Neptune voice is temporarily unavailable. Please try again later." }, 500);
   }
   const body = await safeJson(request);
   const text = typeof body.text === "string" ? body.text.trim() : "";
@@ -898,7 +904,7 @@ async function handleTts(request, env) {
   const speech = await synthesize(env, text, body.voice);
   if (!speech.ok) {
     return jsonResponse(
-      { error: "Natural voice is unavailable right now. Please try again.", detail: speech.error },
+      { error: "Neptune voice is unavailable right now. Please try again." },
       502
     );
   }
@@ -907,7 +913,7 @@ async function handleTts(request, env) {
 
 async function handleVoice(request, env) {
   if (!env.GEMINI_API_KEY) {
-    return jsonResponse({ error: "GEMINI_API_KEY is not configured in Cloudflare." }, 500);
+    return jsonResponse({ error: "Neptune voice is temporarily unavailable. Please try again later." }, 500);
   }
   const body = await safeJson(request);
   const audio = typeof body.audio === "string" ? body.audio : "";
@@ -947,7 +953,7 @@ async function handleVoice(request, env) {
     heard,
     reply,
     audio: speech.ok ? { data: speech.data, rate: speech.rate } : null,
-    ttsError: speech.ok ? undefined : speech.error,
+    ttsError: speech.ok ? undefined : "Neptune voice is temporarily unavailable.",
     remaining: gate.remaining,
   });
 }

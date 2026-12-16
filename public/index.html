@@ -2266,6 +2266,15 @@
   }
   function loadAccountState(userId) {
     activeStorageUserId = userId || "guest";
+    if (!userId) {
+      // Remove old persistent guest data created by earlier app versions.
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const key = localStorage.key(i);
+          if (key && key.startsWith("neptune_user_guest_")) localStorage.removeItem(key);
+        }
+      } catch (e) {}
+    }
     // Unowned legacy browser data is deliberately NOT assigned to the first
     // account that signs in. Keep it untouched until an explicit owner-verified
     // import flow exists; otherwise a shared device can expose one user's chats

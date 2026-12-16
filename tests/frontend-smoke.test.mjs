@@ -216,3 +216,9 @@ test("voice playback supports WAV responses from the current Gemini TTS model", 
   assert.match(html, /=== "RIFF"/);
   assert.match(html, /=== "WAVE"/);
 });
+
+
+test("password reset uses Supabase recovery email and recovery OTP verification", () => {
+  assert.match(html, /resetPasswordForEmail\(email, \{ redirectTo: window\.location\.origin \}\)/);
+  assert.match(html, /pendingPurpose === "reset" \? "recovery" : "email"/);
+});

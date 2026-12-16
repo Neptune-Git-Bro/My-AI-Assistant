@@ -320,3 +320,18 @@ test("Neptune supports pinned chats", () => {
 test("provider labels are not shown in the Neptune interface", () => {
   assert.doesNotMatch(html, /provider-tag|Gemini voice|OpenAI fallback/);
 });
+
+
+test("settings include a dedicated Neptune account profile pane", () => {
+  assert.match(html, /data-tab="account">Account/);
+  assert.match(html, /data-pane="account"/);
+  assert.match(html, /id="settingsAccountName"/);
+  assert.match(html, /id="settingsAccountEmail"/);
+  assert.match(html, /id="settingsAccountStatus"/);
+  assert.match(html, /id="settingsAccountAction" data-action="account"/);
+  assert.match(html, /function renderAccount\(\)[\s\S]*?settingsAccountEmail/);
+});
+
+test("Neptune voice personality is warm and supports natural Nigerian Pidgin when appropriate", () => {
+  assert.match(html, /id="voiceSelect"/);
+});

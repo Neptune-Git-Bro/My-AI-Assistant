@@ -176,3 +176,104 @@ test("oversized voice payloads are rejected before parsing", async () => {
 test("Neptune uses the supported Gemini 3.8 Flash TTS model", () => {
   assert.match(workerSource, /GEMINI_TTS_MODEL:\s*"gemini-3\.8-flash-tts"/);
 });
+
+
+test("cloud chat reads are scoped to the verified Supabase user", async () => {
+  let requestedUrl = "";
+  globalThis.fetch = async (url) => {
+    const value = String(url);
+    if (value.includes("/auth/v1/user")) return authResponse();
+    if (value.includes("/rest/v1/neptune_chats")) {
+      requestedUrl = value;
+      return json([{ chat_id: "chat_1", title: "Private", messages: [] }]);
+    }
+    throw new Error("Unexpected request: " + value);
+  };
+  try {
+    const request = new Request("https://neptune.test/api/chats", {
+      headers: { Authorization: "Bearer test-user-token" },
+    });
+    const response = await worker.fetch(request, {
+      ...env,
+      SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.match(requestedUrl, /user_id=eq\.test-user-id/);
+    assert.equal(body.chats[0].chat_id, "chat_1");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("cloud chat writes use the verified user ID and strip client attachment thumbnails", async () => {
+  let savedRows = null;
+  globalThis.fetch = async (url, options = {}) => {
+    const value = String(url);
+    if (value.includes("/auth/v1/user")) return authResponse();
+    if (value.includes("/rest/v1/neptune_chats")) {
+      savedRows = JSON.parse(options.body);
+      return new Response(null, { status: 201 });
+    }
+    throw new Error("Unexpected request: " + value);
+  };
+  try {
+    const request = new Request("https://neptune.test/api/chats", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer test-user-token",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        chats: [{
+          id: "chat_1",
+          user_id: "attacker-controlled-user",
+          title: "My chat",
+          workspaceId: "ws_general",
+          messages: [{ role: "user", text: "Hello", attachments: [{ name: "photo.png", kind: "image", thumb: "data:image/png;base64,SECRET" }] }],
+        }],
+      }),
+    });
+    const response = await worker.fetch(request, {
+      ...env,
+      SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.saved, 1);
+    assert.equal(savedRows[0].user_id, "test-user-id");
+    assert.equal(savedRows[0].messages[0].attachments[0].name, "photo.png");
+    assert.equal("thumb" in savedRows[0].messages[0].attachments[0], false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("cloud chat deletion is restricted to the verified user and requested chat", async () => {
+  let deleteUrl = "";
+  globalThis.fetch = async (url, options = {}) => {
+    const value = String(url);
+    if (value.includes("/auth/v1/user")) return authResponse();
+    if (value.includes("/rest/v1/neptune_chats")) {
+      deleteUrl = value;
+      assert.equal(options.method, "DELETE");
+      return new Response(null, { status: 204 });
+    }
+    throw new Error("Unexpected request: " + value);
+  };
+  try {
+    const request = new Request("https://neptune.test/api/chats?chat_id=chat_1", {
+      method: "DELETE",
+      headers: { Authorization: "Bearer test-user-token" },
+    });
+    const response = await worker.fetch(request, {
+      ...env,
+      SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
+    });
+    assert.equal(response.status, 200);
+    assert.match(deleteUrl, /user_id=eq\.test-user-id/);
+    assert.match(deleteUrl, /chat_id=eq\.chat_1/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

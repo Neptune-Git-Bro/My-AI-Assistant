@@ -86,7 +86,7 @@ test("OpenAI can serve chat when Gemini is not configured", async () => {
     });
     const body = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(body.provider, "openai");
+    assert.equal("provider" in body, false);
     assert.equal(body.text, "OpenAI-only response.");
   } finally {
     globalThis.fetch = originalFetch;
@@ -519,6 +519,36 @@ test("image attachments are validated and forwarded to Gemini as inline image da
     assert.equal(response.status, 200);
     assert.equal(receivedInlineImage, true);
     assert.match(body.text, /see the image/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Neptune applies response mode and specialist instructions without exposing provider names", async () => {
+  let captured = null;
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    if (String(url).includes("generativelanguage.googleapis.com")) {
+      captured = JSON.parse(options.body);
+      return json({ candidates: [{ content: { parts: [{ text: "Neptune answer." }] } }] });
+    }
+    throw new Error("Unexpected request");
+  };
+  try {
+    const request = new Request("https://neptune.test/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer test-user-token" },
+      body: JSON.stringify({ mode: "chat", prompt: "Explain a beam", history: [], assistantMode: "deep", specialist: "scholar", agentMode: true }),
+    });
+    const response = await worker.fetch(request, env);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.text, "Neptune answer.");
+    assert.equal("provider" in body, false);
+    const instruction = captured.systemInstruction.parts[0].text;
+    assert.match(instruction, /Response mode: Carefully examine assumptions/);
+    assert.match(instruction, /Specialist role: scholar/);
+    assert.match(instruction, /structured agent-like way/);
   } finally {
     globalThis.fetch = originalFetch;
   }

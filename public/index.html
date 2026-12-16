@@ -2798,6 +2798,66 @@
     }
   }
 
+  let cloudMemoryReadyForUser = null;
+  let cloudMemorySyncTimer = null;
+  let cloudMemoryWarningShown = false;
+
+  function scheduleCloudMemorySave() {
+    if (!session || !session.user || session.user.id !== activeStorageUserId || cloudMemoryReadyForUser !== activeStorageUserId) return;
+    if (cloudMemorySyncTimer) clearTimeout(cloudMemorySyncTimer);
+    cloudMemorySyncTimer = setTimeout(async () => {
+      cloudMemorySyncTimer = null;
+      try {
+        const response = await api("/api/memory", {
+          method: "PUT",
+          body: JSON.stringify({ memories: savedMemories, enabled: memoryEnabled, instructions: customInstructions }),
+        });
+        if (!response.ok) throw new Error("Cloud memory save failed");
+      } catch (error) {
+        if (!cloudMemoryWarningShown) {
+          cloudMemoryWarningShown = true;
+          toast("Your memory is saved on this device, but cloud sync is unavailable.", "error");
+        }
+      }
+    }, 500);
+  }
+
+  async function loadCloudMemory(userId) {
+    if (!session || !session.user || session.user.id !== userId || activeStorageUserId !== userId) return;
+    cloudMemoryReadyForUser = null;
+    try {
+      const response = await api("/api/memory");
+      if (!response.ok) throw new Error("Cloud memory load failed");
+      const data = await response.json();
+      if (data.configured) {
+        const remote = Array.isArray(data.memories) ? data.memories : [];
+        const merged = [];
+        const seen = new Set();
+        for (const value of [...remote, ...savedMemories]) {
+          if (typeof value !== "string") continue;
+          const clean = value.trim().slice(0, 240);
+          const key = clean.toLowerCase();
+          if (clean && !seen.has(key) && merged.length < 50) { seen.add(key); merged.push(clean); }
+        }
+        savedMemories = merged;
+        memoryEnabled = data.enabled !== false;
+        customInstructions = typeof data.instructions === "string" && data.instructions
+          ? data.instructions : customInstructions;
+      }
+      cloudMemoryReadyForUser = userId;
+      accountSet("neptune_memories", JSON.stringify(savedMemories));
+      accountSet("neptune_memory_on", memoryEnabled ? "1" : "0");
+      accountSet("neptune_custom_instructions", customInstructions);
+      renderMemories();
+      if (!data.configured) scheduleCloudMemorySave();
+    } catch (error) {
+      if (!cloudMemoryWarningShown) {
+        cloudMemoryWarningShown = true;
+        toast("Could not load your private cloud memory. Your device copy is still available.", "error");
+      }
+    }
+  }
+
   function deleteCloudChat(chatId) {
     if (!session || !session.user || session.user.id !== activeStorageUserId || cloudChatsReadyForUser !== activeStorageUserId) return;
     api("/api/chats?chat_id=" + encodeURIComponent(chatId), { method: "DELETE" }).then((response) => {
@@ -3324,6 +3384,7 @@
   function saveSettings() {
     customInstructions = $("customInstrInput").value.trim();
     accountSet("neptune_custom_instructions", customInstructions);
+    scheduleCloudMemorySave();
     closeModal("settingsModal");
     toast("Preferences saved.", "ok");
   }
@@ -3998,6 +4059,7 @@
     "toggle-memory": () => {
       memoryEnabled = !memoryEnabled;
       accountSet("neptune_memory_on", memoryEnabled ? "1" : "0");
+      scheduleCloudMemorySave();
       renderMemories();
     },
     "add-memory": () => {
@@ -4010,6 +4072,7 @@
       if (savedMemories.length >= 50) { toast("You have reached the 50 saved-fact limit. Remove one before adding another.", "error"); return; }
       savedMemories.unshift(val);
       accountSet("neptune_memories", JSON.stringify(savedMemories));
+      scheduleCloudMemorySave();
       inp.value = "";
       renderMemories();
       toast("Memory saved.", "ok");
@@ -4017,6 +4080,7 @@
     "del-memory": (el) => {
       savedMemories.splice(Number(el.dataset.i), 1);
       accountSet("neptune_memories", JSON.stringify(savedMemories));
+      scheduleCloudMemorySave();
       renderMemories();
     },
     "set-voice-gender": (el) => setVoiceGender(el.dataset.gender),
@@ -4227,8 +4291,14 @@
       if (event === "SIGNED_IN" || event === "USER_UPDATED" || event === "TOKEN_REFRESHED") {
         if (!holdAuth) $("authScreen").classList.remove("open");
         await refreshMe();
-        if (event === "SIGNED_IN" && nextUserId) await loadCloudChats(nextUserId);
-        if (event === "SIGNED_OUT") cloudChatsReadyForUser = null;
+        if (event === "SIGNED_IN" && nextUserId) {
+          await loadCloudChats(nextUserId);
+          await loadCloudMemory(nextUserId);
+        }
+        if (event === "SIGNED_OUT") {
+          cloudChatsReadyForUser = null;
+          cloudMemoryReadyForUser = null;
+        }
       }
     }, 0);
   }
@@ -4267,7 +4337,10 @@
     renderWorkspaces(); renderChatList(); renderMessages(); renderGallery(); renderCosts(); renderChips(); renderVoiceSettings();
 
     await refreshMe();
-    if (session && session.user) await loadCloudChats(session.user.id);
+    if (session && session.user) {
+      await loadCloudChats(session.user.id);
+      await loadCloudMemory(session.user.id);
+    }
     route();
 
     // The independent splash deadline above is not tied to auth or network completion.

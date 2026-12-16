@@ -38,7 +38,7 @@ test("Gemini remains the primary provider when it succeeds", async () => {
     const response = await worker.fetch(chatRequest(), env);
     const body = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(body.provider, "gemini");
+    assert.equal("provider" in body, false);
     assert.equal(body.text, "Hello from Gemini.");
     assert.equal(openAiCalls, 0);
   } finally {
@@ -62,8 +62,8 @@ test("OpenAI is used only as the configured fallback when Gemini fails", async (
     const response = await worker.fetch(chatRequest(), env);
     const body = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(body.provider, "openai");
-    assert.match(body.notice, /OpenAI fallback/);
+    assert.equal("provider" in body, false);
+    assert.doesNotMatch(body.notice || "", /OpenAI|Gemini/i);
     assert.equal(body.text, "Hello from OpenAI fallback.");
     assert.equal(openAiCalls, 1);
   } finally {

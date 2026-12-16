@@ -553,3 +553,10 @@ test("Neptune applies response mode and specialist instructions without exposing
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("voice system prompt keeps Neptune warm and supports Nigerian Pidgin naturally", () => {
+  assert.match(workerSource, /const VOICE_SYSTEM[\s\S]*?warm, lively, confident, and naturally jovial/);
+  assert.match(workerSource, /Nigerian Pidgin/);
+  assert.match(workerSource, /do not force Pidgin/);
+});

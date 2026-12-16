@@ -751,6 +751,11 @@
     #mainContent:focus { outline:none; }
 
 
+    .account-profile-card{display:flex;align-items:center;gap:13px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface-2);margin:14px 0}
+    .account-profile-card .avatar{width:46px;height:46px;flex:0 0 46px;font-size:18px}
+    .account-profile-meta{display:flex;min-width:0;flex-direction:column;gap:3px}
+    .account-profile-meta b{font-size:14px;color:var(--text);overflow-wrap:anywhere}
+    .account-profile-meta small{font-size:12px;color:var(--text-2);overflow-wrap:anywhere}
     .sr-only {
       position:absolute !important; width:1px !important; height:1px !important;
       padding:0 !important; margin:-1px !important; overflow:hidden !important;
@@ -2134,7 +2139,7 @@
     <p class="sub">Manage what Neptune remembers about you, voice output, and your data.</p>
 
     <div class="set-tabs" role="tablist">
-      <button type="button" class="set-tab active" data-action="set-tab" data-tab="general">General</button><button type="button" class="set-tab" data-action="set-tab" data-tab="appearance">Appearance</button>
+      <button type="button" class="set-tab active" data-action="set-tab" data-tab="general">General</button><button type="button" class="set-tab" data-action="set-tab" data-tab="account">Account</button><button type="button" class="set-tab" data-action="set-tab" data-tab="appearance">Appearance</button>
       <button type="button" class="set-tab" data-action="set-tab" data-tab="memory">Memory</button><button type="button" class="set-tab" data-action="set-tab" data-tab="voice">Voice</button><button type="button" class="set-tab" data-action="set-tab" data-tab="data">Data &amp; Privacy</button>
     </div>
 
@@ -2142,6 +2147,22 @@
       <div class="field"><label for="settingsResponseMode">Default response mode</label><select class="input" id="settingsResponseMode"><option value="automatic">Automatic</option><option value="quick">Quick</option><option value="balanced">Balanced</option><option value="deep">Deep Think</option></select></div>
       <div class="field"><label for="settingsSpecialistMode">Default specialist</label><select class="input" id="settingsSpecialistMode"><option value="general">General</option><option value="scholar">Scholar</option><option value="developer">Developer</option><option value="researcher">Researcher</option><option value="creator">Creator</option><option value="analyst">Analyst</option><option value="business">Business</option></select></div>
       <div class="mem-toggle-row"><div><b>Agent Mode</b><small>Structured planning and research. External actions are not performed automatically.</small></div><button type="button" class="switch" id="settingsAgentToggle" data-action="toggle-agent" aria-label="Toggle Agent Mode"></button></div><button class="btn btn-primary" data-action="save-ai-preferences">Save AI preferences</button></div></div>
+    <div class="set-pane" data-pane="account" hidden>
+      <div class="set-sec" style="margin-top:0;padding-top:0;border-top:none">
+        <h3>Your Neptune account</h3>
+        <p class="hint">Your profile and account access for Neptune AI.</p>
+        <div class="account-profile-card">
+          <div class="avatar" id="settingsAvatar" aria-hidden="true">N</div>
+          <div class="account-profile-meta">
+            <b id="settingsAccountName">Guest</b>
+            <small id="settingsAccountEmail">Not signed in</small>
+            <small id="settingsAccountStatus">Guest access · Chat only</small>
+          </div>
+        </div>
+        <button type="button" class="btn btn-quiet" id="settingsAccountAction" data-action="account">Sign in</button>
+        <p class="hint" style="margin-top:10px">Neptune AI conversations and saved memories are kept separate from Neptune Wallet data. Signing out does not delete your account.</p>
+      </div>
+    </div>
     <div class="set-pane" data-pane="appearance" hidden><div class="set-sec" style="margin-top:0;padding-top:0;border-top:none"><h3>Appearance</h3><p class="hint">Choose how Neptune looks on this device.</p><div class="theme-sw settings-theme" role="group" aria-label="Appearance theme"><button class="theme-btn" data-action="theme" data-pref="light">Light</button><button class="theme-btn" data-action="theme" data-pref="dark">Dark</button><button class="theme-btn" data-action="theme" data-pref="system">System</button></div></div></div>
     <div class="set-pane" data-pane="memory" hidden>
       <div class="mem-toggle-row">
@@ -2454,6 +2475,11 @@
     $("accBtn").textContent = user ? "Sign out" : "Sign in";
     let sub = user ? me.credits + (me.credits === 1 ? " credit" : " credits") : "Chat only";
     $("accSub").textContent = sub;
+    if ($("settingsAvatar")) $("settingsAvatar").textContent = name.charAt(0).toUpperCase();
+    if ($("settingsAccountName")) $("settingsAccountName").textContent = name;
+    if ($("settingsAccountEmail")) $("settingsAccountEmail").textContent = user && user.email ? user.email : "Not signed in";
+    if ($("settingsAccountStatus")) $("settingsAccountStatus").textContent = user ? "Signed in · " + (me.plan || "free") + " plan" : "Guest access · Chat only";
+    if ($("settingsAccountAction")) $("settingsAccountAction").textContent = user ? "Sign out" : "Sign in";
   }
 
   // ==========================================================================
@@ -3499,6 +3525,7 @@
     $("customInstrInput").value = customInstructions;
     renderNeptuneControls(); renderVoiceSettings();
     $("deleteAccSec").hidden = !session;
+    renderAccount();
     renderMemories();
     openModal("settingsModal");
   }

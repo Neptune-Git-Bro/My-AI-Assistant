@@ -232,3 +232,11 @@ test("mobile layout keeps the app inside the dynamic viewport without horizontal
   assert.match(html, /env\(safe-area-inset-bottom\)/);
   assert.match(html, /@media\s*\(max-width:\s*380px\)/);
 });
+
+
+test("unowned legacy browser data is never automatically assigned to the first signed-in account", () => {
+  assert.match(html, /Legacy unowned data is never auto-claimed by an account on shared devices/);
+  assert.doesNotMatch(html, /localStorage\.setItem\("neptune_legacy_owner",\s*userId\)/);
+  assert.doesNotMatch(html, /const legacy = localStorage\.getItem\(key\)[\s\S]{0,180}localStorage\.setItem\(accountStorageKey\(key, userId\), legacy\)/);
+  assert.match(html, /function loadAccountState\(userId\)\s*\{\s*activeStorageUserId = userId \|\| "guest";/);
+});

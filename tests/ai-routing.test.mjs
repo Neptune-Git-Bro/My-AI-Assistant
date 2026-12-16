@@ -160,3 +160,12 @@ test("media modes are disabled without calling the old media provider", async ()
     globalThis.fetch = originalFetch;
   }
 });
+test("oversized voice payloads are rejected before parsing", async () => {
+  const request = new Request("https://neptune.test/api/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Content-Length": String(9 * 1024 * 1024) },
+    body: "{}",
+  });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 400);
+});

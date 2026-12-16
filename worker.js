@@ -303,12 +303,12 @@ const VOICE_SYSTEM =
   "Use plain spoken language: no markdown, no lists, no emojis and no code blocks. " +
   "Answer in the language the user speaks.";
 
-async function safeJson(request) {
-  try {
-    return await request.json();
-  } catch (err) {
+async function safeJson(request, maxBytes = 8 * 1024 * 1024) {
+  const parsed = await readJsonBounded(request, maxBytes);
+  if (!parsed.ok || !parsed.value || typeof parsed.value !== "object" || Array.isArray(parsed.value)) {
     return {};
   }
+  return parsed.value;
 }
 
 async function callGemini(env, model, body) {

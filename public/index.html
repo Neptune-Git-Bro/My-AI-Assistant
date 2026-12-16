@@ -2436,7 +2436,7 @@
   // FREE WEEKLY CREDITS
   // ==========================================================================
   function renderUpgrade() {
-    const costs = Object.keys(me.costs).map((k) =>
+    const costs = Object.keys(me.costs).filter((k) => k === "image").map((k) =>
       "<li><span>" + LABEL[k] + "</span><b>" + me.costs[k] + (me.costs[k] === 1 ? " credit" : " credits") + "</b></li>"
     ).join("");
     const allowance = me.weeklyCredits || me.startCredits || 15;
@@ -2454,7 +2454,8 @@
       '<div class="credit-box"><p><b>' + allowance + ' free credits every ' + (me.weeklyResetDays || 7) +
       ' days.</b> Unused credits do not roll over. Your balance refreshes automatically every seven days.</p>' +
       signup + '</div>' +
-      '<p class="costs-title">Credit costs</p><ul class="costs">' + costs + "</ul>";
+      '<p class="costs-title">Available credit costs</p><ul class="costs">' + costs + "</ul>" +
+      '<p class="hint">Image creation is available now. Music, video and GIF generation are still being rebuilt and will not use your credits.</p>';
   }
 
   function openUpgrade(note) {

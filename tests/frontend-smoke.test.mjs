@@ -302,3 +302,9 @@ test("generated private media paths are retained for signed URL renewal", () => 
   assert.match(html, /api\("\/api\/media-url"/);
   assert.match(html, /refreshPrivateMediaUrls\(\)/);
 });
+
+
+test("legacy persistent guest data is cleared when entering guest mode", () => {
+  assert.match(html, /key\.startsWith\("neptune_user_guest_"\)[\s\S]*?localStorage\.removeItem\(key\)/);
+  assert.match(html, /if \(!activeStorageUserId \|\| activeStorageUserId === "guest"\) return/);
+});

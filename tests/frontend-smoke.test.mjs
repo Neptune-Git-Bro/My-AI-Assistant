@@ -262,3 +262,15 @@ test("signed-in memories and response instructions sync through the private acco
   assert.match(html, /await loadCloudMemory\(session\.user\.id\)/);
   assert.match(html, /scheduleCloudMemorySave\(\)/);
 });
+
+
+test("mobile sidebar is removed from the app flex layout after workspace theme overrides", () => {
+  const themeOverride = html.lastIndexOf(".sidebar {\n      position:relative;");
+  const mobileFix = html.lastIndexOf("@media (max-width: 820px)");
+  assert.ok(themeOverride >= 0, "expected workspace sidebar theme rule");
+  assert.ok(mobileFix > themeOverride, "mobile sidebar override must come after theme rule");
+  const mobileCss = html.slice(mobileFix);
+  assert.match(mobileCss, /\.sidebar\s*\{[\s\S]*?position:\s*fixed\s*!important/);
+  assert.match(mobileCss, /\.sidebar\.open\s*\{\s*transform:\s*translateX\(0\)/);
+  assert.match(mobileCss, /\.main\s*\{[\s\S]*?width:\s*100%/);
+});

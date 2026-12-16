@@ -458,3 +458,66 @@ test("private media URLs cannot be signed for another user's object path", async
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("web search mode sends Gemini's Google Search tool and returns grounding sources", async () => {
+  let sawSearchTool = false;
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    if (String(url).includes("generativelanguage.googleapis.com")) {
+      const body = JSON.parse(options.body);
+      sawSearchTool = Array.isArray(body.tools) && body.tools.some((tool) => tool.google_search);
+      return json({
+        candidates: [{
+          content: { parts: [{ text: "Here is the current answer." }] },
+          groundingMetadata: { groundingChunks: [{ web: { title: "Example source", uri: "https://example.com/source" } }] },
+        }],
+      });
+    }
+    throw new Error("Unexpected request: " + url);
+  };
+  try {
+    const response = await worker.fetch(new Request("https://neptune.test/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer test-user-token" },
+      body: JSON.stringify({ mode: "chat", prompt: "Find current information", history: [], search: true }),
+    }), env);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(sawSearchTool, true);
+    assert.equal(body.sources[0].uri, "https://example.com/source");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("image attachments are validated and forwarded to Gemini as inline image data", async () => {
+  let receivedInlineImage = false;
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    if (String(url).includes("generativelanguage.googleapis.com")) {
+      const body = JSON.parse(options.body);
+      receivedInlineImage = body.contents.some((item) => item.parts.some((part) => part.inlineData && part.inlineData.mimeType === "image/png"));
+      return json({ candidates: [{ content: { parts: [{ text: "I can see the image." }] } }] });
+    }
+    throw new Error("Unexpected request: " + url);
+  };
+  try {
+    const response = await worker.fetch(new Request("https://neptune.test/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer test-user-token" },
+      body: JSON.stringify({
+        mode: "chat",
+        prompt: "Describe this image",
+        history: [],
+        attachments: [{ name: "tiny.png", mime: "image/png", data: "iVBORw0KGgo=" }],
+      }),
+    }), env);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(receivedInlineImage, true);
+    assert.match(body.text, /see the image/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

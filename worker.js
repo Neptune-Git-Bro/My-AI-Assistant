@@ -476,7 +476,7 @@ async function handleGenerate(request, env) {
     if (!cost) return jsonResponse({ error: "Unknown mode." }, 400);
     if (mode !== "image") {
       return jsonResponse({
-        error: "This creation tool is being rebuilt. Image creation is available; music, video and GIF generation are not ready yet. No credits were charged.",
+        error: "This media tool requires additional service setup. No credits were charged.",
         mediaUnavailable: true,
       }, 503);
     }

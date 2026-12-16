@@ -321,8 +321,6 @@
     .sources a { max-width: 100%; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 12.5px; color: var(--text-2); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sources a:hover { color: var(--accent); border-color: var(--accent); }
     .notice { margin-top: 8px; font-size: 13px; color: var(--text-3); }
-    .provider-tag { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 9px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
-    .provider-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
     .msg-actions { display: flex; gap: 2px; margin: 6px 0 0 -8px; }
     .msg-actions button { width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent; color: var(--text-3); display: grid; place-items: center; transition: background 0.2s, color 0.2s; }
     .msg-actions button:hover { background: var(--hover); color: var(--text); }
@@ -2187,7 +2185,7 @@
         <label for="voiceSelect" style="display:block;font-weight:600;font-size:13px;margin-bottom:7px">Choose a voice</label>
         <select id="voiceSelect" class="voice-select" aria-label="Choose Neptune voice"></select>
       </div>
-      <p class="hint" id="voiceUsage" role="status" aria-live="polite" aria-atomic="true" style="margin-top:10px">Your choice is saved on this device and used for Neptune voice previews, read-aloud and live voice chat. When you are signed in, Neptune will not silently switch to your phone’s unrelated voice if Gemini audio fails. Guests use the phone’s built-in voice. Voice requests are subject to a daily limit.</p>
+      <p class="hint" id="voiceUsage" role="status" aria-live="polite" aria-atomic="true" style="margin-top:10px">Your choice is saved on this device and used for Neptune voice previews, read-aloud and live voice chat. When you are signed in, Neptune will not silently switch to your phone’s unrelated voice if Neptune audio is unavailable. Guests use the phone’s built-in voice. Voice requests are subject to a daily limit.</p>
     </div>
 
     <div class="set-pane" data-pane="data" hidden>
@@ -3149,8 +3147,6 @@
     const sources = (m.sources && m.sources.length)
       ? '<div class="sources">' + m.sources.map((s) => '<a href="' + escapeHtml(s.uri) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(s.title || s.uri) + "</a>").join("") + "</div>"
       : "";
-    const provider = m.provider === "openai" ? "OpenAI fallback" : (m.provider === "gemini" ? "Gemini" : "");
-    const providerTag = provider ? '<div class="provider-tag">' + provider + "</div>" : "";
     const notice = m.notice ? '<div class="notice">' + escapeHtml(m.notice) + "</div>" : "";
     const actions = m.mediaUrl
       ? '<div class="msg-actions"><button data-action="regen-msg" data-i="' + i + '" aria-label="Regenerate" title="Regenerate">' + icon("refresh") + '</button></div>'
@@ -3162,7 +3158,7 @@
         '<button class="' + (m.feedback === "down" ? "on" : "") + '" data-action="rate-msg" data-v="down" data-i="' + i + '" aria-label="Bad response" title="Bad response">' + icon("thumbdown") + '</button>' +
         '</div>';
 
-    return '<div class="msg assistant"><div class="bubble">' + providerTag + renderMarkdown(m.text) + media + sources + notice + actions + "</div></div>";
+    return '<div class="msg assistant"><div class="bubble">' + renderMarkdown(m.text) + media + sources + notice + actions + "</div></div>";
   }
 
   function renderMessages() {
@@ -3583,7 +3579,7 @@
   }
 
   // ==========================================================================
-  // SPEAKING: Gemini voice first, the phone's own voice as backup
+  // SPEAKING: Neptune voice, the phone's own voice as backup
   // ==========================================================================
   let playCtx = null;
   let currentSource = null;
@@ -3663,8 +3659,8 @@
     $("voiceCurrentDescription").textContent = "Selected voice for read-aloud and live voice chat.";
     const usage = $("voiceUsage");
     if (usage) usage.textContent = voiceRemaining === null
-      ? "Your choice is saved on this device and used for Neptune voice previews, read-aloud and live voice chat. When signed in, Neptune will not switch to your phone’s unrelated voice if Gemini audio fails. Guests use the phone’s built-in voice. Voice requests have a daily limit."
-      : "Your selected " + voiceGender + " Gemini voice is active. " + voiceRemaining + " voice requests remaining today. Your choice is saved on this device.";
+      ? "Your choice is saved on this device and used for Neptune voice previews, read-aloud and live voice chat. When signed in, Neptune will not switch to your phone’s unrelated voice if Neptune audio is unavailable. Guests use the phone’s built-in voice. Voice requests have a daily limit."
+      : "Your selected " + voiceGender + " Neptune voice is active. " + voiceRemaining + " voice requests remaining today. Your choice is saved on this device.";
   }
 
   function setVoiceGender(gender) {
@@ -3738,7 +3734,7 @@
   }
 
   // ==========================================================================
-  // LISTENING: a small recorder that makes 16 kHz WAV for Gemini
+  // LISTENING: a small recorder that makes 16 kHz WAV for Neptune voice
   // ==========================================================================
   function encodeWav(chunks, inRate) {
     let total = 0;

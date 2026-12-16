@@ -304,3 +304,9 @@ test("cloud chat sync rejects oversized and malformed chat payloads", async () =
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("Neptune AI account deletion includes cloud chats but remains scoped to the verified user", () => {
+  assert.match(workerSource, /\["neptune_chats", `user_id=eq\.\$\{userId\}`\]/);
+  assert.match(workerSource, /Never delete auth\.users or public\.profiles/);
+});

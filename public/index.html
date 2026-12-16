@@ -3061,6 +3061,8 @@
 
   function deleteChat(id) {
     chats = chats.filter((c) => c.id !== id);
+    pinnedChatIds = pinnedChatIds.filter((chatId) => chatId !== id);
+    accountSet("neptune_pinned_chats", JSON.stringify(pinnedChatIds));
     if (activeChatId === id) activeChatId = chats[0] ? chats[0].id : null;
     saveChats();
     deleteCloudChat(id);
@@ -3526,6 +3528,8 @@
     if (!confirm("Delete all local chats across all workspaces?")) return;
     chats = [];
     activeChatId = null;
+    pinnedChatIds = [];
+    accountSet("neptune_pinned_chats", "[]");
     saveChats();
     renderMessages();
     closeModal("settingsModal");
@@ -4379,7 +4383,7 @@
           migrateGuestConversation(nextUserId);
         }
         loadAccountState(nextUserId);
-        renderWorkspaces(); renderChatList(); renderMessages(); renderGallery(); renderVoiceSettings();
+        renderWorkspaces(); renderChatList(); renderMessages(); renderGallery(); renderVoiceSettings(); renderNeptuneControls();
       }
       session = nextSession;
       if (event === "SIGNED_OUT") {

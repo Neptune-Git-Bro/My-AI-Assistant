@@ -732,7 +732,7 @@ async function handleChat(env, opts) {
   if (!checked.ok) return jsonResponse({ error: checked.error }, checked.status);
 
   if (!env.GEMINI_API_KEY && !env.OPENAI_API_KEY) {
-    return jsonResponse({ error: "No AI provider is configured. Add Gemini or OpenAI billing credentials in Cloudflare." }, 500);
+    return jsonResponse({ error: "Neptune is not configured to respond right now. Please try again later." }, 500);
   }
 
   const parts = checked.parts;
@@ -754,10 +754,10 @@ async function handleChat(env, opts) {
 
   if (env.GEMINI_API_KEY) {
     result = await callGemini(env, model, opts.search ? { ...base, tools: [{ google_search: {} }] } : base);
-    if (!result.ok && opts.search) notice = "Live web search was unavailable from Gemini; the fallback answer may not include live search results.";
+    if (!result.ok && opts.search) notice = "Live web search is unavailable right now; this reply may not include current information.";
     if (!result.ok && opts.think && !opts.search) {
       const standard = await callGemini(env, CONFIG.GEMINI_MODEL, base);
-      if (standard.ok) { result = standard; notice = "The advanced Gemini model was unavailable, so the standard Gemini model answered."; }
+      if (standard.ok) { result = standard; notice = "Deep Think is temporarily unavailable, so Neptune used its standard response mode."; }
     }
   }
 

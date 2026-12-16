@@ -343,10 +343,12 @@ test("private memory writes are bound to the verified user and enforce limits", 
     const value = String(url);
     if (value.includes("/auth/v1/user")) return authResponse();
     if (value.includes("/rest/v1/neptune_profiles")) {
-      patchUrl = value;
-      saved = JSON.parse(options.body);
-      assert.equal(options.method, "PATCH");
-      return new Response(null, { status: 204 });
+      if (options.method === "PATCH") {
+        patchUrl = value;
+        saved = JSON.parse(options.body);
+        return new Response(null, { status: 204 });
+      }
+      return json([{ id: "test-user-id", custom_memory: null }]);
     }
     throw new Error("Unexpected request: " + value);
   };

@@ -252,3 +252,13 @@ test("signed-in chat history is loaded from and saved to the account-scoped clou
   assert.match(html, /cloudChatsReadyForUser !== activeStorageUserId/);
   assert.match(html, /if \(session && session\.user\) await loadCloudChats\(session\.user\.id\)/);
 });
+
+
+test("signed-in memories and response instructions sync through the private account API", () => {
+  assert.match(html, /async function loadCloudMemory\(userId\)/);
+  assert.match(html, /api\("\/api\/memory"\)/);
+  assert.match(html, /method:\s*"PUT"/);
+  assert.match(html, /cloudMemoryReadyForUser !== activeStorageUserId/);
+  assert.match(html, /await loadCloudMemory\(session\.user\.id\)/);
+  assert.match(html, /scheduleCloudMemorySave\(\)/);
+});

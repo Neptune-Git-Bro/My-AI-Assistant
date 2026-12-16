@@ -209,3 +209,10 @@ test("email verification accepts Supabase OTP lengths and uses recovery verifica
   assert.match(html, /pendingPurpose === "reset" \? "recovery" : "email"/);
   assert.match(html, /replace\(\/\\D\/g, ""\)\.slice\(0, 10\)/);
 });
+
+
+test("voice playback supports WAV responses from the current Gemini TTS model", () => {
+  assert.match(html, /decodeAudioData\(audioData\)/);
+  assert.match(html, /=== "RIFF"/);
+  assert.match(html, /=== "WAVE"/);
+});

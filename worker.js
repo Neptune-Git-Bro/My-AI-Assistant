@@ -246,7 +246,6 @@ async function handleChats(request, env) {
         uri: typeof source?.uri === "string" && /^https?:\/\//i.test(source.uri) ? source.uri.slice(0, 2000) : "",
       })).filter((source) => source.uri);
       if (typeof message.notice === "string") item.notice = message.notice.slice(0, 1000);
-      if (typeof message.provider === "string") item.provider = message.provider.slice(0, 30);
       messages.push(item);
     }
     const row = {
@@ -749,7 +748,6 @@ async function handleChat(env, opts) {
   const model = opts.think ? CONFIG.GEMINI_THINK_MODEL : CONFIG.GEMINI_MODEL;
 
   let notice = "";
-  let provider = "gemini";
   let result = { ok: false, error: "Gemini is not configured." };
 
   if (env.GEMINI_API_KEY) {
@@ -766,12 +764,11 @@ async function handleChat(env, opts) {
   if (!result.ok && env.OPENAI_API_KEY && checked.parts.every((part) => typeof part.text === "string")) {
     const fallback = await callOpenAI(env, contents, system, opts.think);
     if (fallback.ok) {
-      provider = "openai";
       return jsonResponse({ type: "text", text: fallback.text, sources: [], notice });
     }
     console.error("Neptune alternate response route failed:",fallback.error);return jsonResponse({error:"Neptune could not complete that response right now. Please try again shortly."},502);
   }
-  if (!result.ok) return jsonResponse({ error: result.error }, 500);
+  if (!result.ok) { console.error("Neptune chat route failed:",result.error); return jsonResponse({error:"Neptune could not complete that response right now. Please try again shortly."},502); }
 
   const text = extractText(result.data) || "No response generated.";
   const meta = result.data.candidates && result.data.candidates[0] && result.data.candidates[0].groundingMetadata;
@@ -886,7 +883,7 @@ async function handleTranscribe(request, env) {
       },
     ],
   });
-  if (!result.ok) return jsonResponse({ error: result.error }, 500);
+  if (!result.ok) { console.error("Neptune voice route failed:",result.error); return jsonResponse({error:"Neptune voice is temporarily unavailable. Please try again shortly."},502); }
   return jsonResponse({ text: extractText(result.data), remaining: gate.remaining });
 }
 
@@ -941,7 +938,7 @@ async function handleVoice(request, env) {
     contents,
     generationConfig: { responseMimeType: "application/json" },
   });
-  if (!result.ok) return jsonResponse({ error: result.error }, 500);
+  if (!result.ok) { console.error("Neptune audio transcription failed:",result.error); return jsonResponse({error:"Neptune could not transcribe that audio. Please try again."},502); }
 
   const parsed = parseJsonLoose(extractText(result.data));
   const heard = String(parsed.heard || "").trim();

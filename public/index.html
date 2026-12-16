@@ -2495,7 +2495,7 @@
       if (!email) { setBanner("Enter your email address.", "error"); return; }
       setBanner(""); setBusy(btn, true);
       try {
-        const { error } = await sendCode(email, "reset");
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
         if (error) throw error;
         showVerify(email, "reset");
       } catch (err) { setBanner(friendly(err.message), "error"); }

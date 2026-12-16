@@ -373,6 +373,7 @@ test("image generation spends one credit only after a successful private upload"
     calls.push({ url: value, method: options.method || "GET" });
     if (value.includes("/auth/v1/user")) return authResponse();
     if (value.includes("/rest/v1/neptune_profiles")) return json([{ id: "test-user-id", credits: 15 }]);
+    if (value.includes("/rest/v1/rpc/neptune_refresh_weekly_credits")) return json(15);
     if (value.includes("/rest/v1/rpc/neptune_spend_credits")) return json(14);
     if (value.includes("generativelanguage.googleapis.com")) {
       const requestBody = JSON.parse(options.body);
@@ -418,6 +419,7 @@ test("image generation does not call Gemini when the account has no credits", as
     const value = String(url);
     if (value.includes("/auth/v1/user")) return authResponse();
     if (value.includes("/rest/v1/neptune_profiles")) return json([{ id: "test-user-id", credits: 0 }]);
+    if (value.includes("/rest/v1/rpc/neptune_refresh_weekly_credits")) return json(15);
     if (value.includes("/rest/v1/rpc/neptune_spend_credits")) return json(null);
     if (value.includes("generativelanguage.googleapis.com")) imageCalls += 1;
     throw new Error("Unexpected request: " + value);

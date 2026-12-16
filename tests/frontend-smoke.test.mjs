@@ -194,3 +194,10 @@ test("sign-in screen offers a working guest entry without requiring an account",
   assert.match(html, /"continue-guest": \(\) => \{/);
   assert.match(html, /You are continuing as a guest\./);
 });
+
+
+test("mobile auth overlay respects its open state and can actually close", () => {
+  assert.match(html, /\.overlay\.open\s*\{[^}]*display:\s*flex/s);
+  assert.doesNotMatch(html, /#authScreen\s*\{[^}]*display:\s*flex/s);
+  assert.match(html, /function closeAuth\(\)\s*\{[^}]*classList\.remove\("open"\)/s);
+});

@@ -95,7 +95,7 @@ test("changing the selected voice stops audio before applying the new voice", ()
 
 test("voice selection changes are announced accessibly", () => {
   assert.match(html, /id="voiceUsage" role="status" aria-live="polite" aria-atomic="true"/);
-  assert.match(html, /Your selected .* Gemini voice is active\./);
+  assert.match(html, /Your selected .* Neptune voice is active\./);
 });
 test("approved Neptune emblem is present as a valid WebP asset", () => {
   const emblem = readFileSync(new URL("../public/neptune-emblem.webp", import.meta.url));
@@ -119,7 +119,7 @@ test("main interface uses the polished glass surfaces and responsive message lay
   assert.match(html, /@media \(max-width:760px\)/);
 });
 
-test("live voice chat never silently switches away from the selected Gemini voice", () => {
+test("live voice chat never silently switches away from the selected Neptune voice", () => {
   assert.match(html, /No phone-voice fallback was used/);
   assert.doesNotMatch(html, /if \(data\.fallback\) \{ voice\.gemini = false/);
 });
@@ -307,4 +307,16 @@ test("generated private media paths are retained for signed URL renewal", () => 
 test("legacy persistent guest data is cleared when entering guest mode", () => {
   assert.match(html, /key\.startsWith\("neptune_user_guest_"\)[\s\S]*?localStorage\.removeItem\(key\)/);
   assert.match(html, /if \(!activeStorageUserId \|\| activeStorageUserId === "guest"\) return/);
+});
+
+test("Neptune exposes response modes, specialist roles and Agent Mode controls", () => {
+  for (const id of ["responseMode","specialistMode","agentToggle","settingsResponseMode","settingsSpecialistMode","settingsAgentToggle"]) assert.match(html, new RegExp('id="' + id + '"'));
+  for (const value of ["automatic","quick","balanced","deep","scholar","developer","researcher","creator","analyst","business"]) assert.match(html, new RegExp('value="' + value + '"'));
+});
+test("Neptune supports pinned chats", () => {
+  assert.match(html, /id="pinnedChatList"/);
+  assert.match(html, /data-action="pin-chat"/);
+});
+test("provider labels are not shown in the Neptune interface", () => {
+  assert.doesNotMatch(html, /provider-tag|Gemini voice|OpenAI fallback/);
 });

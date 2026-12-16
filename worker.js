@@ -3,8 +3,7 @@
 // The frontend lives in /public/index.html (Workers Static Assets).
 //
 // Secrets needed in Cloudflare:
-//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY,
-//   REPLICATE_API_TOKEN
+//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY
 // ============================================================================
 
 // ---- Things you may want to change -----------------------------------------
@@ -26,18 +25,19 @@ const CONFIG = {
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_XcSC_32kIuWlIn6oe_VQ4w_zmUfWTqB";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
-};
+const MAX_GENERATE_BODY_BYTES = 22 * 1024 * 1024;
+const GUEST_CHAT_LIMIT = 15;
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
+    const origin = request.headers.get("Origin");
+    if (origin && origin !== url.origin) {
+      return jsonResponse({ error: "Cross-origin requests are not allowed." }, 403);
+    }
+    if (request.method === "OPTIONS") return new Response(null, { status: 204 });
 
     if (path === "/api/me" && request.method === "GET") return handleMe(request, env);
     if (path === "/api/generate" && request.method === "POST") return handleGenerate(request, env);
@@ -57,7 +57,7 @@ export default {
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json", ...CORS },
+    headers: { "Content-Type": "application/json" },
   });
 }
 
@@ -181,15 +181,84 @@ async function handleMe(request, env) {
 }
 
 // ============================================================================
-// /api/generate  - chat is free; media generation spends weekly credits
+// /api/generate  - authenticated chat and limited guest access
 // ============================================================================
-async function handleGenerate(request, env) {
-  let body;
-  try {
-    body = await request.json();
-  } catch (err) {
-    return jsonResponse({ error: "Request body must contain valid JSON." }, 400);
+async function readJsonBounded(request, maxBytes) {
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    return { ok: false, status: 413, error: "Request body is too large." };
   }
+  if (!request.body) return { ok: false, status: 400, error: "Request body is empty." };
+
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      totalBytes += part.value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return { ok: false, status: 413, error: "Request body is too large." };
+      }
+      text += decoder.decode(part.value, { stream: true });
+    }
+    text += decoder.decode();
+    return { ok: true, value: JSON.parse(text) };
+  } catch (err) {
+    return { ok: false, status: 400, error: "Request body must contain valid JSON." };
+  }
+}
+
+async function gateGuestChat(request, env) {
+  const authorization = request.headers.get("Authorization");
+  if (authorization) {
+    const user = await getUser(request, env);
+    return user ? null : jsonResponse({ error: "Your sign-in session is invalid. Sign in again." }, 401);
+  }
+
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!ip) return jsonResponse({ error: "Guest usage protection is unavailable. Please sign in and try again." }, 503);
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+    return jsonResponse({ error: "Guest usage protection is not configured." }, 503);
+  }
+
+  try {
+    const hmacKey = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(env.SUPABASE_SERVICE_ROLE_KEY),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const signature = await crypto.subtle.sign("HMAC", hmacKey, new TextEncoder().encode(ip));
+    const guestKey = Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const quota = await rpc(env, "neptune_consume_guest_request", {
+      p_guest_key: guestKey,
+      p_limit: GUEST_CHAT_LIMIT,
+    });
+    if (!quota.ok) return jsonResponse({ error: "Guest usage protection is temporarily unavailable. Please try again." }, 503);
+    const row = Array.isArray(quota.value) ? quota.value[0] : quota.value;
+    if (!row || row.allowed !== true) {
+      return jsonResponse({
+        error: "You have reached the guest chat limit. Sign in to continue using Neptune.",
+        remaining: row && Number.isInteger(row.remaining) ? row.remaining : 0,
+        resetAt: row && row.reset_at ? row.reset_at : null,
+      }, 429);
+    }
+    return null;
+  } catch (err) {
+    return jsonResponse({ error: "Guest usage protection is temporarily unavailable. Please try again." }, 503);
+  }
+}
+
+
+async function handleGenerate(request, env) {
+  const parsedBody = await readJsonBounded(request, MAX_GENERATE_BODY_BYTES);
+  if (!parsedBody.ok) return jsonResponse({ error: parsedBody.error }, parsedBody.status);
+  const body = parsedBody.value;
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return jsonResponse({ error: "Request body must be a JSON object." }, 400);
   }
@@ -202,6 +271,8 @@ async function handleGenerate(request, env) {
     if (prompt.length > 4000) return jsonResponse({ error: "Prompt is too long. Keep it under 4,000 characters." }, 400);
 
     if (mode === "chat") {
+      const guestGate = await gateGuestChat(request, env);
+      if (guestGate) return guestGate;
       return handleChat(env, {
         prompt,
         history,
@@ -215,58 +286,10 @@ async function handleGenerate(request, env) {
 
     const cost = CONFIG.COSTS[mode];
     if (!cost) return jsonResponse({ error: "Unknown mode." }, 400);
-
-    const user = await getUser(request, env);
-    if (!user) {
-      return jsonResponse(
-        { error: "Sign in to generate media. New accounts start with free credits.", requiresAuth: true },
-        401
-      );
-    }
-
-    const profile = await ensureProfile(env, user);
-    if (!profile) {
-      return jsonResponse({ error: "Your account is not set up yet. Try again shortly." }, 500);
-    }
-
-    const refreshed = await rpc(env, "neptune_refresh_weekly_credits", { p_uid: user.id });
-    if (!refreshed.ok || typeof refreshed.value !== "number") {
-      return jsonResponse({ error: "Weekly credits could not be refreshed. Please try again later." }, 500);
-    }
-    const currentProfile = await ensureProfile(env, user);
-    if (!currentProfile) return jsonResponse({ error: "Your account is not set up yet." }, 500);
-    const access = describeAccess(currentProfile);
-    let credits = access.credits;
-    const spend = await rpc(env, "neptune_spend_credits", { uid: user.id, amount: cost });
-    if (!spend.ok) {
-      return jsonResponse({ error: "Credits are not set up yet. Please try again later." }, 500);
-    }
-    if (spend.value === null || spend.value === undefined) {
-      return jsonResponse(
-        { error: `Not enough credits. ${mode} costs ${cost}.`, requiresUpgrade: true, credits },
-        402
-      );
-    }
-    credits = spend.value;
-    const charged = true;
-
-    const result = await runReplicate(env, mode, prompt);
-
-    if (!result.ok) {
-      if (charged) {
-        const refund = await rpc(env, "neptune_refund_credits", { uid: user.id, amount: cost });
-        credits = refund.ok && typeof refund.value === "number" ? refund.value : credits + cost;
-      }
-      return jsonResponse({ error: `${result.error} Your credits were not used.`, credits }, 500);
-    }
-
     return jsonResponse({
-      type: mode,
-      mediaUrl: result.mediaUrl,
-      text: `Here is your ${mode}: "${prompt}"`,
-      credits,
-      unlimited: access.unlimited,
-    });
+      error: "Media generation is temporarily unavailable while Neptune is rebuilt with a different provider. No credits were charged.",
+      mediaUnavailable: true,
+    }, 503);
   } catch (err) {
     return jsonResponse({ error: err.message || "Unexpected server error." }, 500);
   }
@@ -722,72 +745,5 @@ async function handleDeleteAccount(request, env) {
   } catch (err) {
     console.error("Neptune AI account data deletion failed:", err);
     return jsonResponse({ error: "Neptune AI data deletion failed. Please try again." }, 500);
-  }
-}
-
-// ---- Media (Replicate) --------------------------------------------------------
-async function runReplicate(env, mode, prompt) {
-  if (!env.REPLICATE_API_TOKEN) {
-    return { ok: false, error: "REPLICATE_API_TOKEN is not configured in Cloudflare." };
-  }
-
-  const models = {
-    image: {
-      url: "https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions",
-      input: { prompt, num_outputs: 1, aspect_ratio: "1:1", output_format: "webp" },
-    },
-    music: {
-      url: "https://api.replicate.com/v1/models/meta/musicgen/predictions",
-      input: { prompt, duration: 10, model_version: "stereo-large" },
-    },
-    video: {
-      url: "https://api.replicate.com/v1/models/minimax/video-01/predictions",
-      input: { prompt },
-    },
-    gif: {
-      url: "https://api.replicate.com/v1/models/lucataco/hotshot-xl/predictions",
-      input: { prompt, mp4: false },
-    },
-  };
-  const model = models[mode];
-  if (!model) return { ok: false, error: "Unknown mode." };
-
-  try {
-    const startRes = await fetch(model.url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.REPLICATE_API_TOKEN}`,
-        "Content-Type": "application/json",
-        Prefer: "wait=55",
-      },
-      body: JSON.stringify({ input: model.input }),
-    });
-    let prediction = await startRes.json();
-    if (!startRes.ok) {
-      return { ok: false, error: prediction.detail || "Media generation failed to start." };
-    }
-
-    let attempts = 0;
-    while (
-      (prediction.status === "starting" || prediction.status === "processing") &&
-      attempts < 15
-    ) {
-      await new Promise((r) => setTimeout(r, 2500));
-      const poll = await fetch(prediction.urls.get, {
-        headers: { Authorization: `Bearer ${env.REPLICATE_API_TOKEN}` },
-      });
-      prediction = await poll.json();
-      attempts++;
-    }
-
-    if (prediction.status !== "succeeded") {
-      return { ok: false, error: prediction.error || `Generation ended with status: ${prediction.status}.` };
-    }
-
-    const mediaUrl = Array.isArray(prediction.output) ? prediction.output[0] : prediction.output;
-    if (!mediaUrl) return { ok: false, error: "The model returned no output." };
-    return { ok: true, mediaUrl };
-  } catch (err) {
-    return { ok: false, error: err.message || "Media generation failed." };
   }
 }

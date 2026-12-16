@@ -250,7 +250,7 @@ test("signed-in chat history is loaded from and saved to the account-scoped clou
   assert.match(html, /function deleteCloudChat\(chatId\)/);
   assert.match(html, /function saveChats\(\)[\s\S]*?scheduleCloudChatSync\(\)/);
   assert.match(html, /cloudChatsReadyForUser !== activeStorageUserId/);
-  assert.match(html, /if \(session && session\.user\) await loadCloudChats\(session\.user\.id\)/);
+  assert.match(html, /if \(session && session\.user\) \{[\s\S]*?await loadCloudChats\(session\.user\.id\);[\s\S]*?await loadCloudMemory\(session\.user\.id\);/);
 });
 
 

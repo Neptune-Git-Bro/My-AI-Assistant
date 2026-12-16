@@ -404,8 +404,8 @@ test("image generation spends one credit only after a successful private upload"
     assert.equal(response.status, 200);
     assert.equal(body.type, "image");
     assert.equal(body.credits, 14);
-    assert.match(body.mediaPath, /^test-user-id\\//);
-    assert.match(body.mediaUrl, /storage\\/v1\\/object\\/sign/);
+    assert.match(body.mediaPath, /^test-user-id\//);
+    assert.match(body.mediaUrl, /storage\/v1\/object\/sign/);
     assert.equal(calls.some((call) => call.url.includes("neptune_refund_credits")), false);
   } finally {
     globalThis.fetch = originalFetch;

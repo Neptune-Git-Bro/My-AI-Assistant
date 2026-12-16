@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import worker from "../worker.js";
 
 const originalFetch = globalThis.fetch;
+const workerSource = readFileSync(new URL("../worker.js", import.meta.url), "utf8");
 const json = (value, status = 200) => new Response(JSON.stringify(value), {
   status,
   headers: { "Content-Type": "application/json" },
@@ -168,4 +170,9 @@ test("oversized voice payloads are rejected before parsing", async () => {
   });
   const response = await worker.fetch(request, env);
   assert.equal(response.status, 400);
+});
+
+
+test("Neptune uses the supported Gemini 3.8 Flash TTS model", () => {
+  assert.match(workerSource, /GEMINI_TTS_MODEL:\s*"gemini-3\.8-flash-tts"/);
 });

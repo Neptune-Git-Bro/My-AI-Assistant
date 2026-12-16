@@ -41,6 +41,7 @@ export default {
 
     if (path === "/api/me" && request.method === "GET") return handleMe(request, env);
     if (path === "/api/chats" && ["GET", "POST", "DELETE"].includes(request.method)) return handleChats(request, env);
+    if (path === "/api/memory" && ["GET", "PUT"].includes(request.method)) return handleMemory(request, env);
     if (path === "/api/generate" && request.method === "POST") return handleGenerate(request, env);
     if (path === "/api/transcribe" && request.method === "POST") return handleTranscribe(request, env);
     if (path === "/api/tts" && request.method === "POST") return handleTts(request, env);
@@ -271,6 +272,58 @@ async function handleChats(request, env) {
     return jsonResponse({ error: "Cloud chat history could not be saved." }, 502);
   }
   return jsonResponse({ saved: rows.length });
+}
+
+// ============================================================================
+// /api/memory - private account memory stored in the Neptune AI profile
+// ============================================================================
+async function handleMemory(request, env) {
+  const user = await getUser(request, env);
+  if (!user) return jsonResponse({ error: "Not signed in." }, 401);
+  const profile = await ensureProfile(env, user);
+  if (!profile) return jsonResponse({ error: "Your Neptune AI profile could not be loaded." }, 500);
+
+  if (request.method === "GET") {
+    let saved = null;
+    try { saved = profile.custom_memory ? JSON.parse(profile.custom_memory) : null; } catch (error) {}
+    if (!saved || saved.version !== 1) {
+      return jsonResponse({ configured: false, memories: [], enabled: true, instructions: "" });
+    }
+    return jsonResponse({
+      configured: true,
+      memories: Array.isArray(saved.memories) ? saved.memories.slice(0, 50) : [],
+      enabled: saved.enabled !== false,
+      instructions: typeof saved.instructions === "string" ? saved.instructions.slice(0, 1200) : "",
+    });
+  }
+
+  const parsed = await readJsonBounded(request, 20000);
+  if (!parsed.ok) return jsonResponse({ error: parsed.error }, parsed.status);
+  const body = parsed.value || {};
+  if (!Array.isArray(body.memories) || body.memories.length > 50) {
+    return jsonResponse({ error: "Memory must contain up to 50 saved facts." }, 400);
+  }
+  const memories = [];
+  const seen = new Set();
+  for (const item of body.memories) {
+    if (typeof item !== "string") continue;
+    const value = item.trim().replace(/\s+/g, " ").slice(0, 240);
+    const key = value.toLowerCase();
+    if (value && !seen.has(key)) { seen.add(key); memories.push(value); }
+  }
+  const saved = {
+    version: 1,
+    memories,
+    enabled: body.enabled !== false,
+    instructions: typeof body.instructions === "string" ? body.instructions.trim().slice(0, 1200) : "",
+  };
+  const response = await fetch(`${supabaseBase(env)}/rest/v1/neptune_profiles?id=eq.${encodeURIComponent(user.id)}`, {
+    method: "PATCH",
+    headers: serviceHeaders(env, { Prefer: "return=minimal" }),
+    body: JSON.stringify({ custom_memory: JSON.stringify(saved), updated_at: new Date().toISOString() }),
+  });
+  if (!response.ok) return jsonResponse({ error: "Your private Neptune memory could not be saved." }, 502);
+  return jsonResponse({ saved: true, memories: memories.length });
 }
 
 // ============================================================================

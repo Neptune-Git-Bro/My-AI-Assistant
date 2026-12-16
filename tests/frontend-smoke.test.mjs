@@ -280,13 +280,13 @@ test("guest chats are memory-only and guests are not shown account credits or hi
   assert.match(html, /activeStorageUserId === "guest"\) return/);
   assert.match(html, /Guest · Chat only/);
   assert.match(html, /Guest chats are temporary\. Sign in to save and revisit your chat history\./);
-  assert.match(html, /if \(!session \|\| !session\.user\) \{[\s\S]*?return;[\s\S]*?const q = \(\$\("chatSearch"\)/);
+  assert.match(html, /const pinnedEl=\$\("pinnedChatList"\);[\s\S]*?if\(!session\|\|!session\.user\)/);
 });
 
 test("unavailable media cards are disabled instead of advertising broken actions", () => {
-  assert.match(html, /Create videos<\/b><small>Coming soon<\/small>/);
-  assert.match(html, /Create music<\/b><small>Coming soon<\/small>/);
-  assert.match(html, /Create GIFs<\/b><small>Coming soon<\/small>/);
+  assert.match(html, /Create videos<\/b><small>Media provider setup required<\/small>/);
+  assert.match(html, /Create music<\/b><small>Media provider setup required<\/small>/);
+  assert.match(html, /Create GIFs<\/b><small>Media provider setup required<\/small>/);
   assert.match(html, /const ready = \["voice", "image", "write"\]\.includes\(kind\)/);
 });
 

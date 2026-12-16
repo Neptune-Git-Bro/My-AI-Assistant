@@ -141,26 +141,15 @@ test("oversized generation requests are rejected before parsing", async () => {
   assert.equal(response.status, 413);
 });
 
-test("media modes are disabled without calling the old media provider", async () => {
-  let externalCalls = 0;
-  globalThis.fetch = async () => { externalCalls += 1; throw new Error("No external calls expected"); };
-  try {
-    const request = new Request("https://neptune.test/api/generate", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer test-user-token",
-      },
-      body: JSON.stringify({ mode: "image", prompt: "a blue planet" }),
-    });
-    const response = await worker.fetch(request, env);
-    const body = await response.json();
-    assert.equal(response.status, 503);
-    assert.equal(body.mediaUnavailable, true);
-    assert.equal(externalCalls, 0);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+test("video generation remains clearly unavailable without charging credits", async () => {
+  const response = await worker.fetch(new Request("https://neptune.test/api/generate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer test-user-token" },
+    body: JSON.stringify({ mode: "video", prompt: "a blue planet" }),
+  }), env);
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(body.mediaUnavailable, true);
 });
 test("oversized voice payloads are rejected before parsing", async () => {
   const request = new Request("https://neptune.test/api/tts", {
@@ -374,4 +363,98 @@ test("private memory writes are bound to the verified user and enforce limits", 
 test("private memory API rejects unauthenticated access", async () => {
   const response = await worker.fetch(new Request("https://neptune.test/api/memory"), env);
   assert.equal(response.status, 401);
+});
+
+
+test("image generation spends one credit only after a successful private upload", async () => {
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const value = String(url);
+    calls.push({ url: value, method: options.method || "GET" });
+    if (value.includes("/auth/v1/user")) return authResponse();
+    if (value.includes("/rest/v1/neptune_profiles")) return json([{ id: "test-user-id", credits: 15 }]);
+    if (value.includes("/rest/v1/rpc/neptune_spend_credits")) return json(14);
+    if (value.includes("generativelanguage.googleapis.com")) {
+      const requestBody = JSON.parse(options.body);
+      assert.deepEqual(requestBody.generationConfig.responseModalities, ["TEXT", "IMAGE"]);
+      return json({ candidates: [{ content: { parts: [
+        { text: "Created your image." },
+        { inlineData: { mimeType: "image/png", data: "iVBORw0KGgo=" } },
+      ] } }] });
+    }
+    if (value.includes("/storage/v1/object/neptune-generated-media/")) {
+      assert.equal(options.method, "POST");
+      assert.equal(options.headers["Content-Type"], "image/png");
+      return json({ Key: "test-user-id/image.png" });
+    }
+    if (value.includes("/storage/v1/object/sign/neptune-generated-media/")) {
+      assert.equal(options.method, "POST");
+      return json({ signedURL: "/object/sign/neptune-generated-media/test-user-id/image.png?token=test" });
+    }
+    throw new Error("Unexpected request: " + value);
+  };
+  try {
+    const request = new Request("https://neptune.test/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer test-user-token" },
+      body: JSON.stringify({ mode: "image", prompt: "a blue planet" }),
+    });
+    const response = await worker.fetch(request, { ...env, SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key" });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.type, "image");
+    assert.equal(body.credits, 14);
+    assert.match(body.mediaPath, /^test-user-id\\//);
+    assert.match(body.mediaUrl, /storage\\/v1\\/object\\/sign/);
+    assert.equal(calls.some((call) => call.url.includes("neptune_refund_credits")), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("image generation does not call Gemini when the account has no credits", async () => {
+  let imageCalls = 0;
+  globalThis.fetch = async (url) => {
+    const value = String(url);
+    if (value.includes("/auth/v1/user")) return authResponse();
+    if (value.includes("/rest/v1/neptune_profiles")) return json([{ id: "test-user-id", credits: 0 }]);
+    if (value.includes("/rest/v1/rpc/neptune_spend_credits")) return json(null);
+    if (value.includes("generativelanguage.googleapis.com")) imageCalls += 1;
+    throw new Error("Unexpected request: " + value);
+  };
+  try {
+    const request = new Request("https://neptune.test/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer test-user-token" },
+      body: JSON.stringify({ mode: "image", prompt: "a blue planet" }),
+    });
+    const response = await worker.fetch(request, { ...env, SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key" });
+    const body = await response.json();
+    assert.equal(response.status, 402);
+    assert.equal(body.credits, 0);
+    assert.equal(imageCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("private media URLs cannot be signed for another user's object path", async () => {
+  let storageCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    if (String(url).includes("/storage/")) storageCalls += 1;
+    throw new Error("Unexpected request");
+  };
+  try {
+    const request = new Request("https://neptune.test/api/media-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer test-user-token" },
+      body: JSON.stringify({ path: "another-user/private.png" }),
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 403);
+    assert.equal(storageCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

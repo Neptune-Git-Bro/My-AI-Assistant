@@ -240,3 +240,15 @@ test("unowned legacy browser data is never automatically assigned to the first s
   assert.doesNotMatch(html, /const legacy = localStorage\.getItem\(key\)[\s\S]{0,180}localStorage\.setItem\(accountStorageKey\(key, userId\), legacy\)/);
   assert.match(html, /function loadAccountState\(userId\)\s*\{\s*activeStorageUserId = userId \|\| "guest";/);
 });
+
+
+test("signed-in chat history is loaded from and saved to the account-scoped cloud API", () => {
+  assert.match(html, /async function loadCloudChats\(userId\)/);
+  assert.match(html, /api\("\/api\/chats"\)/);
+  assert.match(html, /async function syncCloudChats\(\)/);
+  assert.match(html, /api\("\/api\/chats",\s*\{\s*method:\s*"POST"/);
+  assert.match(html, /function deleteCloudChat\(chatId\)/);
+  assert.match(html, /function saveChats\(\)[\s\S]*?scheduleCloudChatSync\(\)/);
+  assert.match(html, /cloudChatsReadyForUser !== activeStorageUserId/);
+  assert.match(html, /if \(session && session\.user\) await loadCloudChats\(session\.user\.id\)/);
+});

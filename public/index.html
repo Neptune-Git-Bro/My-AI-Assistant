@@ -2045,9 +2045,9 @@
     <button class="row-item" data-action="toggle-think"><span class="ico"><svg class="i"><use href="#i-bulb"/></svg></span><span><b>Think harder</b><small>Slower, for tricky questions</small></span><span class="switch" id="swThink"></span></button>
     <p class="sheet-label">Create</p>
     <button class="row-item" data-action="create" data-mode="image"><span class="ico"><svg class="i"><use href="#i-gallery"/></svg></span><span><b>Create images</b><small>Describe it and Neptune draws it</small></span><span class="chip" data-cost="image">1</span></button>
-    <button class="row-item" data-action="create" data-mode="video"><span class="ico"><svg class="i"><use href="#i-video"/></svg></span><span><b>Create videos</b><small>Bring ideas to life</small></span><span class="chip" data-cost="video">6</span></button>
-    <button class="row-item" data-action="create" data-mode="music"><span class="ico"><svg class="i"><use href="#i-music"/></svg></span><span><b>Create music</b><small>Make audio tracks</small></span><span class="chip" data-cost="music">2</span></button>
-    <button class="row-item" data-action="create" data-mode="gif"><span class="ico"><svg class="i"><use href="#i-gif"/></svg></span><span><b>Create GIFs</b><small>Short looping animations</small></span><span class="chip" data-cost="gif">2</span></button>
+    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-video"/></svg></span><span><b>Create videos</b><small>Coming soon</small></span></button>
+    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-music"/></svg></span><span><b>Create music</b><small>Coming soon</small></span></button>
+    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-gif"/></svg></span><span><b>Create GIFs</b><small>Coming soon</small></span></button>
   </div>
 </div>
 
@@ -2240,18 +2240,18 @@
   let activeStorageUserId = null;
   const accountStorageKey = (key, userId) => "neptune_user_" + encodeURIComponent(userId) + "_" + key;
   function accountSet(key, value) {
-    if (!activeStorageUserId) return;
+    if (!activeStorageUserId || activeStorageUserId === "guest") return;
     try { localStorage.setItem(accountStorageKey(key, activeStorageUserId), value); } catch (e) {}
   }
   function accountGet(key, fallback) {
-    if (!activeStorageUserId) return fallback;
+    if (!activeStorageUserId || activeStorageUserId === "guest") return fallback;
     try {
       const value = localStorage.getItem(accountStorageKey(key, activeStorageUserId));
       return value === null ? fallback : value;
     } catch (e) { return fallback; }
   }
   function persistAccountState(userId) {
-    if (!userId) return;
+    if (!userId || userId === "guest") return;
     const put = (key, value) => { try { localStorage.setItem(accountStorageKey(key, userId), value); } catch (e) {} };
     put("neptune_workspaces", JSON.stringify(workspaces));
     put("neptune_active_ws", activeWorkspaceId);
@@ -2386,7 +2386,7 @@
     const pill = $("planPill");
     let cls = "plan-pill", html;
     if (!me.signedIn) {
-      html = icon("sparkles") + "<span>" + me.weeklyCredits + " free weekly credits</span>";
+      html = icon("sparkles") + "<span>Guest · Chat only</span>";
     } else {
       const lowest = Math.min.apply(null, Object.values(me.costs));
       if (me.credits < lowest) cls += " low";
@@ -2999,6 +2999,10 @@
   }
 
   function renderChatList() {
+    if (!session || !session.user) {
+      $("chatList").innerHTML = '<div class="empty-note">Guest chats are temporary. Sign in to save and revisit your chat history.</div>';
+      return;
+    }
     const q = ($("chatSearch").value || "").toLowerCase();
     const list = chats.filter((c) => {
       if (c.workspaceId && c.workspaceId !== activeWorkspaceId) return false;
@@ -3033,8 +3037,11 @@
   function homeHtml() {
     const name = firstName();
     const hello = name ? "Hi " + escapeHtml(name) + ", let\u2019s get into it" : "Hi, let\u2019s get into it";
-    const row = (ico, label, kind) =>
-      '<button class="sg" data-action="suggest" data-kind="' + kind + '">' + icon(ico) + "<span>" + label + "</span></button>";
+    const row = (ico, label, kind) => {
+      const ready = ["voice", "image", "write"].includes(kind);
+      const suffix = ready ? ' data-action="suggest" data-kind="' + kind + '"' : ' disabled title="Coming soon"';
+      return '<button class="sg"' + suffix + '>' + icon(ico) + "<span>" + label + (ready ? "" : " · Coming soon") + "</span></button>";
+    };
     return '<div class="home"><div class="home-top"><svg class="logo"><use href="#logo"/></svg><div class="home-kicker">' + icon("sparkles") + ' YOUR CREATIVE WORKSPACE</div><h1>' + hello + "</h1><p class=\"home-subtitle\">Think clearly. Create boldly. Bring your ideas to life with Neptune.</p></div>" +
       '<div class="suggest">' +
       row("headphones", "Start a voice chat", "voice") +
@@ -3329,12 +3336,14 @@
         chat.messages.push({ role: "assistant", text: data.error || "The request failed. Try again.", isError: true });
       } else {
         chat.messages.push({
-          role: "assistant", text: data.text || "", mediaType: data.type, mediaUrl: data.mediaUrl || null,
+          role: "assistant", text: data.text || "", mediaType: data.mediaType || data.type, mediaUrl: data.mediaUrl || null,
+          mediaPath: data.mediaPath || null,
           sources: data.sources || [], notice: data.notice || "", provider: data.provider || "",
         });
         if (data.mediaUrl && (data.type === "image" || data.type === "gif")) {
-          gallery.unshift({ url: data.mediaUrl, prompt });
-          accountSet("neptune_gallery", JSON.stringify(gallery.slice(0, 40)));
+          gallery.unshift({ url: data.mediaUrl, path: data.mediaPath || null, prompt });
+          gallery = gallery.slice(0, 40);
+          accountSet("neptune_gallery", JSON.stringify(gallery));
           renderGallery();
         }
       }
@@ -3385,7 +3394,8 @@
         chat.messages.push({ role: "assistant", text: data.error || "The request failed. Try again.", isError: true });
       } else {
         chat.messages.push({
-          role: "assistant", text: data.text || "", mediaType: data.type, mediaUrl: data.mediaUrl || null,
+          role: "assistant", text: data.text || "", mediaType: data.mediaType || data.type, mediaUrl: data.mediaUrl || null,
+          mediaPath: data.mediaPath || null,
           sources: data.sources || [], notice: data.notice || "",
         });
       }
@@ -4267,51 +4277,25 @@
   function migrateGuestConversation(userId) {
     if (!userId) return;
     try {
-      const guestChatsRaw = localStorage.getItem(accountStorageKey("neptune_chats", "guest"));
-      const guestActiveId = localStorage.getItem(accountStorageKey("neptune_active_chat", "guest"));
-      const guestChats = guestChatsRaw ? JSON.parse(guestChatsRaw) : [];
-      if (!Array.isArray(guestChats)) return;
-      const guestChat = guestChats.find((chat) => chat && chat.id === guestActiveId && Array.isArray(chat.messages) && chat.messages.length);
+      const guestChat = chats.find((chat) => chat && chat.id === activeChatId && Array.isArray(chat.messages) && chat.messages.length);
       if (!guestChat) return;
       const targetChatsKey = accountStorageKey("neptune_chats", userId);
       const targetActiveKey = accountStorageKey("neptune_active_chat", userId);
       const targetWorkspacesKey = accountStorageKey("neptune_workspaces", userId);
-      const guestWorkspacesRaw = localStorage.getItem(accountStorageKey("neptune_workspaces", "guest"));
-      const targetWorkspacesRaw = localStorage.getItem(targetWorkspacesKey);
-      const guestWorkspaces = guestWorkspacesRaw ? JSON.parse(guestWorkspacesRaw) : [];
-      const targetWorkspaces = targetWorkspacesRaw ? JSON.parse(targetWorkspacesRaw) : DEFAULT_WORKSPACES.slice();
-      const safeGuestWorkspaces = Array.isArray(guestWorkspaces) ? guestWorkspaces : [];
-      const safeTargetWorkspaces = Array.isArray(targetWorkspaces) ? targetWorkspaces : DEFAULT_WORKSPACES.slice();
       const importedChat = JSON.parse(JSON.stringify(guestChat));
-      const workspace = safeGuestWorkspaces.find((item) => item && item.id === importedChat.workspaceId);
-      if (workspace && !safeTargetWorkspaces.some((item) => item && item.id === workspace.id)) {
-        safeTargetWorkspaces.push(workspace);
-      } else if (workspace) {
-        const existingWorkspace = safeTargetWorkspaces.find((item) => item && item.id === workspace.id);
-        if (existingWorkspace && existingWorkspace.name !== workspace.name) {
-          const replacementId = "ws_guest_" + Date.now().toString(36);
-          safeTargetWorkspaces.push({ ...workspace, id: replacementId });
-          importedChat.workspaceId = replacementId;
-        }
-      }
-      const targetChatsRaw = localStorage.getItem(targetChatsKey);
-      const targetChats = targetChatsRaw ? JSON.parse(targetChatsRaw) : [];
-      const safeTargetChats = Array.isArray(targetChats) ? targetChats : [];
-      if (safeTargetChats.some((chat) => chat && chat.id === importedChat.id)) {
+      const targetWorkspaces = JSON.parse(localStorage.getItem(targetWorkspacesKey) || "null") || DEFAULT_WORKSPACES.slice();
+      const targetChats = JSON.parse(localStorage.getItem(targetChatsKey) || "null") || [];
+      const workspace = workspaces.find((item) => item && item.id === importedChat.workspaceId);
+      if (workspace && !targetWorkspaces.some((item) => item && item.id === workspace.id)) targetWorkspaces.push(workspace);
+      if (targetChats.some((chat) => chat && chat.id === importedChat.id)) {
         importedChat.id = "chat_guest_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
       }
-      safeTargetChats.unshift(importedChat);
-      localStorage.setItem(targetChatsKey, JSON.stringify(safeTargetChats));
-      localStorage.setItem(targetWorkspacesKey, JSON.stringify(safeTargetWorkspaces));
+      targetChats.unshift(importedChat);
+      localStorage.setItem(targetChatsKey, JSON.stringify(targetChats.slice(0, 100)));
+      localStorage.setItem(targetWorkspacesKey, JSON.stringify(targetWorkspaces));
       localStorage.setItem(targetActiveKey, importedChat.id);
-      const remainingGuestChats = guestChats.filter((chat) => chat && chat.id !== guestChat.id);
-      localStorage.setItem(accountStorageKey("neptune_chats", "guest"), JSON.stringify(remainingGuestChats));
-      localStorage.setItem(accountStorageKey("neptune_active_chat", "guest"), "");
-      if (importedChat.workspaceId && safeTargetWorkspaces.some((item) => item && item.id === importedChat.workspaceId)) {
-        localStorage.setItem(accountStorageKey("neptune_active_ws", userId), importedChat.workspaceId);
-      }
     } catch (err) {
-      // A failed migration must never block sign-in or overwrite existing account data.
+      // A failed optional guest-chat import must never block sign-in.
     }
   }
   function onAuthChange(event, newSession) {

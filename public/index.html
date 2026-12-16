@@ -3168,24 +3168,40 @@
     document.querySelectorAll(".msg-actions button.on").forEach((b) => b.classList.remove("on"));
   }
 
-  function playPcm(b64, rate) {
-    return new Promise((resolve) => {
+  async function playPcm(b64, rate) {
+    try {
       const ctx = getPlayCtx();
-      if (!ctx) { resolve(); return; }
+      if (!ctx) return;
       const bytes = b64ToBytes(b64);
-      const n = Math.floor(bytes.length / 2);
-      const buffer = ctx.createBuffer(1, n, rate || 24000);
-      const channel = buffer.getChannelData(0);
-      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      for (let i = 0; i < n; i++) channel[i] = view.getInt16(i * 2, true) / 32768;
+      const isWav = bytes.length >= 12 &&
+        String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === "RIFF" &&
+        String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]) === "WAVE";
+      let buffer;
+      if (isWav) {
+        const audioData = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+        buffer = await ctx.decodeAudioData(audioData);
+      } else {
+        const n = Math.floor(bytes.length / 2);
+        buffer = ctx.createBuffer(1, n, rate || 24000);
+        const channel = buffer.getChannelData(0);
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        for (let i = 0; i < n; i++) channel[i] = view.getInt16(i * 2, true) / 32768;
+      }
       const src = ctx.createBufferSource();
       src.buffer = buffer;
       src.connect(ctx.destination);
       currentSource = src;
-      playResolve = resolve;
-      src.onended = () => { if (currentSource === src) { currentSource = null; playResolve = null; } resolve(); };
-      src.start();
-    });
+      return await new Promise((resolve) => {
+        playResolve = resolve;
+        src.onended = () => {
+          if (currentSource === src) { currentSource = null; playResolve = null; }
+          resolve();
+        };
+        src.start();
+      });
+    } catch (err) {
+      toast("Neptune could not play the voice response. Please try again.", "error");
+    }
   }
 
   function renderVoiceSettings() {

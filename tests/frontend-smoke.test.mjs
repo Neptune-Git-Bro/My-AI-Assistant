@@ -274,3 +274,31 @@ test("mobile sidebar is removed from the app flex layout after workspace theme o
   assert.match(mobileCss, /\.sidebar\.open\s*\{\s*transform:\s*translateX\(0\)/);
   assert.match(mobileCss, /\.main\s*\{[\s\S]*?width:\s*100%/);
 });
+
+
+test("guest chats are memory-only and guests are not shown account credits or history", () => {
+  assert.match(html, /activeStorageUserId === "guest"\) return/);
+  assert.match(html, /Guest · Chat only/);
+  assert.match(html, /Guest chats are temporary\. Sign in to save and revisit your chat history\./);
+  assert.match(html, /if \(!session \|\| !session\.user\) \{[\s\S]*?return;[\s\S]*?const q = \(\$\("chatSearch"\)/);
+});
+
+test("unavailable media cards are disabled instead of advertising broken actions", () => {
+  assert.match(html, /Create videos<\/b><small>Coming soon<\/small>/);
+  assert.match(html, /Create music<\/b><small>Coming soon<\/small>/);
+  assert.match(html, /Create GIFs<\/b><small>Coming soon<\/small>/);
+  assert.match(html, /const ready = \["voice", "image", "write"\]\.includes\(kind\)/);
+});
+
+test("web search and attachment controls are connected to chat request handling", () => {
+  assert.match(html, /"toggle-search": \(\) => \{ useSearch = !useSearch; syncSheet\(\); renderChips\(\); \}/);
+  assert.match(html, /search: useSearch && mode === "chat"/);
+  assert.match(html, /\$\("filePhotos"\)\.addEventListener\("change", \(e\) => \{ addFiles\(e\.target\.files, true\)/);
+  assert.match(html, /\$\("fileDocs"\)\.addEventListener\("change", \(e\) => \{ addFiles\(e\.target\.files, false\)/);
+});
+
+test("generated private media paths are retained for signed URL renewal", () => {
+  assert.match(html, /mediaPath: data\.mediaPath \|\| null/);
+  assert.match(html, /api\("\/api\/media-url"/);
+  assert.match(html, /refreshPrivateMediaUrls\(\)/);
+});

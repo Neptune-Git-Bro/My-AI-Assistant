@@ -201,3 +201,11 @@ test("mobile auth overlay respects its open state and can actually close", () =>
   assert.doesNotMatch(html, /#authScreen\s*\{[^}]*display:\s*flex/s);
   assert.match(html, /function closeAuth\(\)\s*\{[^}]*classList\.remove\("open"\)/s);
 });
+
+
+test("email verification accepts Supabase OTP lengths and uses recovery verification for password reset", () => {
+  assert.match(html, /maxlength="10" pattern="\[0-9\]\{6,10\}"/);
+  assert.match(html, /if \(!\/\^\\d\{6,10\}\$\/\.test\(token\)\)/);
+  assert.match(html, /pendingPurpose === "reset" \? "recovery" : "email"/);
+  assert.match(html, /replace\(\/\\D\/g, ""\)\.slice\(0, 10\)/);
+});

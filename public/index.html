@@ -2800,6 +2800,36 @@
     }
   }
 
+  async function refreshPrivateMediaUrls() {
+    if (!session || !session.user || session.user.id !== activeStorageUserId) return;
+    const paths = new Set();
+    chats.forEach((chat) => (chat.messages || []).forEach((message) => {
+      if (message && typeof message.mediaPath === "string" && message.mediaPath.startsWith(session.user.id + "/")) paths.add(message.mediaPath);
+    }));
+    gallery.forEach((item) => {
+      if (item && typeof item.path === "string" && item.path.startsWith(session.user.id + "/")) paths.add(item.path);
+    });
+    const signed = new Map();
+    await Promise.all(Array.from(paths).map(async (path) => {
+      try {
+        const response = await api("/api/media-url", { method: "POST", body: JSON.stringify({ path }) });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (typeof data.mediaUrl === "string") signed.set(path, data.mediaUrl);
+      } catch (error) { /* retain the previous signed URL if refresh is unavailable */ }
+    }));
+    chats.forEach((chat) => (chat.messages || []).forEach((message) => {
+      if (message && signed.has(message.mediaPath)) message.mediaUrl = signed.get(message.mediaPath);
+    }));
+    gallery.forEach((item) => {
+      if (item && signed.has(item.path)) item.url = signed.get(item.path);
+    });
+    accountSet("neptune_chats", JSON.stringify(chats));
+    accountSet("neptune_gallery", JSON.stringify(gallery));
+    renderMessages();
+    renderGallery();
+  }
+
   async function loadCloudChats(userId) {
     if (!session || !session.user || session.user.id !== userId || activeStorageUserId !== userId) return;
     cloudChatsReadyForUser = null;
@@ -2830,6 +2860,7 @@
         activeChatId = chats[0] ? chats[0].id : null;
       }
       cloudChatsReadyForUser = userId;
+      await refreshPrivateMediaUrls();
       persistAccountState(userId);
       renderChatList();
       renderMessages();

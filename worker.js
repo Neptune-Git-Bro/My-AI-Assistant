@@ -40,6 +40,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204 });
 
     if (path === "/api/me" && request.method === "GET") return handleMe(request, env);
+    if (path === "/api/chats" && ["GET", "POST", "DELETE"].includes(request.method)) return handleChats(request, env);
     if (path === "/api/generate" && request.method === "POST") return handleGenerate(request, env);
     if (path === "/api/transcribe" && request.method === "POST") return handleTranscribe(request, env);
     if (path === "/api/tts" && request.method === "POST") return handleTts(request, env);
@@ -178,6 +179,98 @@ async function handleMe(request, env) {
   const currentProfile = await ensureProfile(env, user);
   if (!currentProfile) return jsonResponse({ signedIn: true, setupError: true, ...publicConfig() }, 500);
   return jsonResponse(describeAccess(currentProfile));
+}
+
+// ============================================================================
+// /api/chats - account-scoped cloud chat storage (Neptune AI only)
+// ============================================================================
+async function handleChats(request, env) {
+  const user = await getUser(request, env);
+  if (!user) return jsonResponse({ error: "Not signed in." }, 401);
+  const base = `${supabaseBase(env)}/rest/v1/neptune_chats`;
+
+  if (request.method === "GET") {
+    const url = `${base}?select=chat_id,title,workspace_id,messages,updated_at,created_at&user_id=eq.${encodeURIComponent(user.id)}&order=updated_at.desc&limit=100`;
+    const response = await fetch(url, { headers: serviceHeaders(env) });
+    if (!response.ok) return jsonResponse({ error: "Cloud chat history could not be loaded." }, 502);
+    const rows = await response.json();
+    return jsonResponse({ chats: Array.isArray(rows) ? rows : [] });
+  }
+
+  if (request.method === "DELETE") {
+    const chatId = new URL(request.url).searchParams.get("chat_id") || "";
+    if (!chatId || chatId.length > 100) return jsonResponse({ error: "A valid chat ID is required." }, 400);
+    const response = await fetch(`${base}?user_id=eq.${encodeURIComponent(user.id)}&chat_id=eq.${encodeURIComponent(chatId)}`, {
+      method: "DELETE",
+      headers: serviceHeaders(env, { Prefer: "return=minimal" }),
+    });
+    if (!response.ok) return jsonResponse({ error: "Chat could not be deleted from cloud history." }, 502);
+    return jsonResponse({ deleted: true });
+  }
+
+  const parsed = await readJsonBounded(request, 2 * 1024 * 1024);
+  if (!parsed.ok) return jsonResponse({ error: parsed.error }, parsed.status);
+  const incoming = parsed.value && parsed.value.chats;
+  if (!Array.isArray(incoming) || incoming.length > 100) {
+    return jsonResponse({ error: "Send a list of up to 100 chats." }, 400);
+  }
+
+  const rows = [];
+  for (const chat of incoming) {
+    if (!chat || typeof chat !== "object" || Array.isArray(chat)) continue;
+    const chatId = typeof chat.id === "string" ? chat.id.trim() : "";
+    if (!chatId || chatId.length > 100 || !Array.isArray(chat.messages) || chat.messages.length > 200) {
+      return jsonResponse({ error: "A chat has an invalid ID or message list." }, 400);
+    }
+    const messages = [];
+    for (const message of chat.messages) {
+      if (!message || typeof message !== "object" || !["user", "assistant"].includes(message.role)) continue;
+      const item = { role: message.role };
+      if (typeof message.text === "string") item.text = message.text.slice(0, 50000);
+      if (message.isError === true) item.isError = true;
+      if (Array.isArray(message.attachments)) {
+        item.attachments = message.attachments.slice(0, 10).map((attachment) => ({
+          name: typeof attachment?.name === "string" ? attachment.name.slice(0, 200) : "Attachment",
+          kind: typeof attachment?.kind === "string" ? attachment.kind.slice(0, 30) : "file",
+        }));
+      }
+      if (typeof message.mediaType === "string") item.mediaType = message.mediaType.slice(0, 30);
+      if (typeof message.mediaUrl === "string" && /^https:\/\//i.test(message.mediaUrl)) item.mediaUrl = message.mediaUrl.slice(0, 2000);
+      if (Array.isArray(message.sources)) item.sources = message.sources.slice(0, 10).map((source) => ({
+        title: typeof source?.title === "string" ? source.title.slice(0, 300) : "",
+        uri: typeof source?.uri === "string" && /^https?:\/\//i.test(source.uri) ? source.uri.slice(0, 2000) : "",
+      })).filter((source) => source.uri);
+      if (typeof message.notice === "string") item.notice = message.notice.slice(0, 1000);
+      if (typeof message.provider === "string") item.provider = message.provider.slice(0, 30);
+      messages.push(item);
+    }
+    const row = {
+      user_id: user.id,
+      chat_id: chatId,
+      title: typeof chat.title === "string" ? chat.title.slice(0, 200) : "New chat",
+      workspace_id: typeof chat.workspaceId === "string" ? chat.workspaceId.slice(0, 100) : null,
+      messages,
+      updated_at: typeof chat.updatedAt === "string" && Number.isFinite(Date.parse(chat.updatedAt))
+        ? new Date(chat.updatedAt).toISOString() : new Date().toISOString(),
+    };
+    if (new TextEncoder().encode(JSON.stringify(row.messages)).byteLength > 500 * 1024) {
+      return jsonResponse({ error: "A chat is too large to sync. Remove large attachments and try again." }, 413);
+    }
+    rows.push(row);
+  }
+
+  if (!rows.length) return jsonResponse({ saved: 0 });
+  const response = await fetch(`${base}?on_conflict=user_id,chat_id`, {
+    method: "POST",
+    headers: serviceHeaders(env, { Prefer: "resolution=merge-duplicates,return=minimal" }),
+    body: JSON.stringify(rows),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("Neptune cloud chat sync failed:", response.status, detail.slice(0, 500));
+    return jsonResponse({ error: "Cloud chat history could not be saved." }, 502);
+  }
+  return jsonResponse({ saved: rows.length });
 }
 
 // ============================================================================

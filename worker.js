@@ -238,7 +238,7 @@ async function handleChats(request, env) {
         }));
       }
       if (typeof message.mediaType === "string") item.mediaType = message.mediaType.slice(0, 30);
-      if (typeof message.mediaUrl === "string" && /^https:\/\//i.test(message.mediaUrl)) item.mediaUrl = message.mediaUrl.slice(0, 2000);
+      if (!message.mediaPath && typeof message.mediaUrl === "string" && /^https:\/\//i.test(message.mediaUrl)) item.mediaUrl = message.mediaUrl.slice(0, 2000);
       if (typeof message.mediaPath === "string" && message.mediaPath.startsWith(user.id + "/") && !message.mediaPath.includes("..")) item.mediaPath = message.mediaPath.slice(0, 500);
       if (typeof message.mediaPath === "string" && message.mediaPath.startsWith(user.id + "/") && !message.mediaPath.includes("..")) item.mediaPath = message.mediaPath.slice(0, 500);
       if (Array.isArray(message.sources)) item.sources = message.sources.slice(0, 10).map((source) => ({
@@ -487,6 +487,10 @@ async function handleGenerate(request, env) {
     if (!env.GEMINI_API_KEY) return jsonResponse({ error: "Image generation is not configured yet. No credits were charged." }, 503);
     const profile = await ensureProfile(env, user);
     if (!profile) return jsonResponse({ error: "Your credit account could not be loaded." }, 500);
+    const refreshed = await rpc(env, "neptune_refresh_weekly_credits", { p_uid: user.id });
+    if (!refreshed.ok || typeof refreshed.value !== "number") {
+      return jsonResponse({ error: "Your weekly credit balance could not be refreshed. No credits were charged." }, 503);
+    }
     const spent = await rpc(env, "neptune_spend_credits", { uid: user.id, amount: cost });
     if (!spent.ok) return jsonResponse({ error: "Credits could not be checked. No image was generated." }, 503);
     if (spent.value === null || spent.value === undefined) {

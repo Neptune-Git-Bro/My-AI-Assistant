@@ -310,3 +310,66 @@ test("Neptune AI account deletion includes cloud chats but remains scoped to the
   assert.match(workerSource, /\["neptune_chats", `user_id=eq\.\$\{userId\}`\]/);
   assert.match(workerSource, /Never delete auth\.users or public\.profiles/);
 });
+
+
+test("private memory API returns only the verified user's Neptune profile data", async () => {
+  let requestedUrl = "";
+  globalThis.fetch = async (url) => {
+    const value = String(url);
+    if (value.includes("/auth/v1/user")) return authResponse();
+    if (value.includes("/rest/v1/neptune_profiles")) {
+      requestedUrl = value;
+      return json([{ id: "test-user-id", custom_memory: JSON.stringify({ version: 1, memories: ["private fact"], enabled: true, instructions: "" }) }]);
+    }
+    throw new Error("Unexpected request: " + value);
+  };
+  try {
+    const response = await worker.fetch(new Request("https://neptune.test/api/memory", {
+      headers: { Authorization: "Bearer test-user-token" },
+    }), { ...env, SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key" });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.match(requestedUrl, /id=eq\.test-user-id/);
+    assert.deepEqual(body.memories, ["private fact"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("private memory writes are bound to the verified user and enforce limits", async () => {
+  let patchUrl = "";
+  let saved = null;
+  globalThis.fetch = async (url, options = {}) => {
+    const value = String(url);
+    if (value.includes("/auth/v1/user")) return authResponse();
+    if (value.includes("/rest/v1/neptune_profiles")) {
+      patchUrl = value;
+      saved = JSON.parse(options.body);
+      assert.equal(options.method, "PATCH");
+      return new Response(null, { status: 204 });
+    }
+    throw new Error("Unexpected request: " + value);
+  };
+  try {
+    const response = await worker.fetch(new Request("https://neptune.test/api/memory", {
+      method: "PUT",
+      headers: { Authorization: "Bearer test-user-token", "Content-Type": "application/json" },
+      body: JSON.stringify({ memories: [" I like coding ", "i LIKE CODING"], enabled: false, instructions: "Be concise" }),
+    }), { ...env, SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key" });
+    const body = await response.json();
+    const stored = JSON.parse(saved.custom_memory);
+    assert.equal(response.status, 200);
+    assert.match(patchUrl, /id=eq\.test-user-id/);
+    assert.deepEqual(stored.memories, ["I like coding"]);
+    assert.equal(stored.enabled, false);
+    assert.equal(stored.instructions, "Be concise");
+    assert.equal(body.saved, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("private memory API rejects unauthenticated access", async () => {
+  const response = await worker.fetch(new Request("https://neptune.test/api/memory"), env);
+  assert.equal(response.status, 401);
+});

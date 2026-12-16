@@ -1717,6 +1717,50 @@
       .auth-sub { margin-bottom: 9px; }
     }
 
+
+    /* Final mobile sidebar override.
+       The workspace theme styles above set .sidebar back to position:relative.
+       On phones that leaves its 282px flex width beside the main panel, squeezing
+       the entire app into the remaining strip. Keep it out of the flex layout. */
+    @media (max-width: 820px) {
+      .app {
+        display: flex;
+        width: 100%;
+        max-width: 100%;
+        overflow: hidden;
+      }
+      .sidebar {
+        position: fixed !important;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(86vw, 320px);
+        max-width: min(86vw, 320px);
+        height: 100dvh;
+        flex: 0 0 auto;
+        transform: translateX(-105%);
+        z-index: 40;
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      .main {
+        position: relative;
+        flex: 1 1 0;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        margin: 0;
+      }
+      .feed, .composer, .topbar {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        margin-left: 0;
+        margin-right: 0;
+      }
+    }
+
   </style>
 </head>
 <body>

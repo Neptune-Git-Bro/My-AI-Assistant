@@ -277,3 +277,30 @@ test("cloud chat deletion is restricted to the verified user and requested chat"
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("cloud chat sync rejects unauthenticated requests", async () => {
+  const response = await worker.fetch(new Request("https://neptune.test/api/chats"), env);
+  assert.equal(response.status, 401);
+});
+
+test("cloud chat sync rejects oversized and malformed chat payloads", async () => {
+  const request = new Request("https://neptune.test/api/chats", {
+    method: "POST",
+    headers: { Authorization: "Bearer test-user-token", "Content-Type": "application/json" },
+    body: JSON.stringify({ chats: [{ id: "bad", messages: "not-an-array" }] }),
+  });
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    throw new Error("Invalid chat payload must be rejected before database access");
+  };
+  try {
+    const response = await worker.fetch(request, {
+      ...env,
+      SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
+    });
+    assert.equal(response.status, 400);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

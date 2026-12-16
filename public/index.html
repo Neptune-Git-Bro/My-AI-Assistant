@@ -2187,7 +2187,7 @@
     { id: "ws_creative", name: "Writing & Creative", prompt: "Write with vivid clarity, strong structure, and natural tone." }
   ];
   // Account-owned browser data is namespaced by the authenticated Supabase user ID.
-  // Legacy shared data is claimed once by the first account that signs in.
+  // Legacy unowned data is never auto-claimed by an account on shared devices.
   const ACCOUNT_STORAGE_KEYS = [
     "neptune_workspaces", "neptune_active_ws", "neptune_custom_instructions",
     "neptune_memory_on", "neptune_voice_gender", "neptune_voice_name",
@@ -2222,30 +2222,10 @@
   }
   function loadAccountState(userId) {
     activeStorageUserId = userId || "guest";
-    if (userId) {
-      let legacyOwner = null;
-      try { legacyOwner = localStorage.getItem("neptune_legacy_owner"); } catch (e) {}
-      if (!legacyOwner) {
-        try {
-          localStorage.setItem("neptune_legacy_owner", userId);
-          ACCOUNT_STORAGE_KEYS.forEach((key) => {
-            const legacy = localStorage.getItem(key);
-            if (legacy !== null && localStorage.getItem(accountStorageKey(key, userId)) === null) {
-              localStorage.setItem(accountStorageKey(key, userId), legacy);
-            }
-          });
-        } catch (e) {}
-      } else if (legacyOwner === userId) {
-        try {
-          ACCOUNT_STORAGE_KEYS.forEach((key) => {
-            if (localStorage.getItem(accountStorageKey(key, userId)) === null) {
-              const legacy = localStorage.getItem(key);
-              if (legacy !== null) localStorage.setItem(accountStorageKey(key, userId), legacy);
-            }
-          });
-        } catch (e) {}
-      }
-    }
+    // Unowned legacy browser data is deliberately NOT assigned to the first
+    // account that signs in. Keep it untouched until an explicit owner-verified
+    // import flow exists; otherwise a shared device can expose one user's chats
+    // to another account.
     const get = (key, fallback) => accountGet(key, fallback);
     workspaces = readJSONFrom(get("neptune_workspaces", null), DEFAULT_WORKSPACES);
     if (!Array.isArray(workspaces) || !workspaces.length) workspaces = DEFAULT_WORKSPACES.slice();

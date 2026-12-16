@@ -222,3 +222,13 @@ test("password reset uses Supabase recovery email and recovery OTP verification"
   assert.match(html, /resetPasswordForEmail\(email, \{ redirectTo: window\.location\.origin \}\)/);
   assert.match(html, /pendingPurpose === "reset" \? "recovery" : "email"/);
 });
+
+
+test("mobile layout keeps the app inside the dynamic viewport without horizontal overflow", () => {
+  assert.match(html, /\.app\s*\{[^}]*height:\s*100dvh/s);
+  assert.match(html, /\.main\s*\{[^}]*min-height:\s*0/s);
+  assert.match(html, /\.feed\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(html, /\.composer\s*\{[^}]*flex:\s*0 0 auto/s);
+  assert.match(html, /env\(safe-area-inset-bottom\)/);
+  assert.match(html, /@media\s*\(max-width:\s*380px\)/);
+});

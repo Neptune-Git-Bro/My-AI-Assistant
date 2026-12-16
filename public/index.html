@@ -2800,7 +2800,9 @@
 
   function deleteCloudChat(chatId) {
     if (!session || !session.user || session.user.id !== activeStorageUserId || cloudChatsReadyForUser !== activeStorageUserId) return;
-    api("/api/chats?chat_id=" + encodeURIComponent(chatId), { method: "DELETE" }).catch(() => {
+    api("/api/chats?chat_id=" + encodeURIComponent(chatId), { method: "DELETE" }).then((response) => {
+      if (!response.ok) throw new Error("Cloud chat deletion failed");
+    }).catch(() => {
       if (!cloudChatSyncWarningShown) {
         cloudChatSyncWarningShown = true;
         toast("The chat was removed on this device, but cloud deletion could not be confirmed.", "error");

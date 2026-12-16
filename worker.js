@@ -810,6 +810,7 @@ async function handleDeleteAccount(request, env) {
   // Never delete auth.users or public.profiles: those belong to shared identity
   // and Neptune Wallet, respectively.
   const aiTables = [
+    ["neptune_chats", `user_id=eq.${userId}`],
     ["neptune_messages", `user_id=eq.${userId}`],
     ["neptune_sessions", `user_id=eq.${userId}`],
     ["neptune_prompts", `user_id=eq.${userId}`],

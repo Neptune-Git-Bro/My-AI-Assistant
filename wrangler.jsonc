@@ -5,5 +5,12 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "neptune-ai-db",
+      "database_id": "d08a82f5-4b78-419e-9d08-43758f36fef1"
+    }
+  ]
 }

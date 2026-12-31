@@ -236,7 +236,7 @@ async function handleChats(request, env) {
         }));
       }
       if (typeof message.mediaType === "string") item.mediaType = message.mediaType.slice(0, 30);
-      if (!message.mediaPath && typeof message.mediaUrl === "string" && /^https:///i.test(message.mediaUrl)) item.mediaUrl = message.mediaUrl.slice(0, 2000);
+      if (!message.mediaPath && typeof message.mediaUrl === "string" && /^https?:\/\//i.test(message.mediaUrl)) item.mediaUrl = message.mediaUrl.slice(0, 2000);
       if (typeof message.mediaPath === "string" && message.mediaPath.startsWith(user.id + "/") && !message.mediaPath.includes("..")) item.mediaPath = message.mediaPath.slice(0, 500);
       if (Array.isArray(message.sources)) item.sources = message.sources.slice(0, 10).map((source) => ({
         title: typeof source?.title === "string" ? source.title.slice(0, 300) : "",

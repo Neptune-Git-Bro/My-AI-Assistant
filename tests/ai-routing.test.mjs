@@ -654,3 +654,75 @@ test("cloud chat sync keeps only valid HTTP(S) source URLs", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test("account deletion removes only the verified user's generated media before D1 data", async () => {
+  let deletedPrefixes = null;
+  let d1BatchCalled = false;
+  const db = mockD1({
+    batch(statements) {
+      d1BatchCalled = true;
+      assert.equal(statements.length, 3);
+      return statements.map(() => ({ success: true }));
+    },
+  });
+  globalThis.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target.includes("/auth/v1/user")) return authResponse();
+    if (target.endsWith("/storage/v1/object/list/neptune-generated-media")) {
+      assert.equal(options.method, "POST");
+      const body = JSON.parse(options.body);
+      assert.equal(body.prefix, "test-user-id/");
+      return json([{ name: "image-one.png" }, { name: "folder/image-two.jpg" }]);
+    }
+    if (target.endsWith("/storage/v1/object/neptune-generated-media")) {
+      assert.equal(options.method, "DELETE");
+      deletedPrefixes = JSON.parse(options.body).prefixes;
+      return json({});
+    }
+    throw new Error("Unexpected request: " + target);
+  };
+  try {
+    const response = await worker.fetch(new Request("https://neptune.test/api/account/delete", {
+      method: "POST",
+      headers: { Authorization: "Bearer test-user-token" },
+    }), { ...env, NEPTUNE_DB: db });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.deepEqual(deletedPrefixes, [
+      "test-user-id/image-one.png",
+      "test-user-id/folder/image-two.jpg",
+    ]);
+    assert.equal(d1BatchCalled, true);
+    assert.equal(body.deletedMediaObjects, 2);
+    assert.equal(body.sharedLoginPreserved, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("account deletion retains D1 records when private media deletion fails", async () => {
+  let d1BatchCalled = false;
+  const db = mockD1({
+    batch() {
+      d1BatchCalled = true;
+      return [];
+    },
+  });
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    if (String(url).endsWith("/storage/v1/object/list/neptune-generated-media")) {
+      return json({ message: "storage unavailable" }, 503);
+    }
+    throw new Error("Unexpected request: " + String(url));
+  };
+  try {
+    const response = await worker.fetch(new Request("https://neptune.test/api/account/delete", {
+      method: "POST",
+      headers: { Authorization: "Bearer test-user-token" },
+    }), { ...env, NEPTUNE_DB: db });
+    assert.equal(response.status, 500);
+    assert.equal(d1BatchCalled, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

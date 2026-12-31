@@ -4343,7 +4343,8 @@
   }
 
   function suggest(kind) {
-    if (kind === "voice") openVoice();
+    if (kind === "chat") createNewChat();
+    else if (kind === "voice") openVoice();
     else if (["image", "music", "video", "gif"].includes(kind)) selectMode(kind);
     else {
       const input = $("promptInput");

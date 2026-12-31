@@ -108,31 +108,42 @@ async function getUser(request, env) {
   return result.user;
 }
 
-// Loads the user's Neptune profile, creating it (with starting credits) on first use.
+// Neptune AI state lives in D1. Supabase is used only to verify Auth tokens
+// and to store private generated media.
 async function ensureProfile(env, user) {
-  const base = `${supabaseBase(env)}/rest/v1/neptune_profiles`;
-  const read = async () => {
-    const res = await fetch(`${base}?id=eq.${user.id}&select=*`, { headers: serviceHeaders(env) });
-    if (!res.ok) return null;
-    const rows = await res.json();
-    return rows[0] || null;
-  };
+  if (!env.NEPTUNE_DB) throw new Error("Neptune D1 database binding is missing.");
+  await env.NEPTUNE_DB.prepare(
+    `INSERT OR IGNORE INTO neptune_profiles (id, email, tier, credits, credits_reset_at)
+     VALUES (?, ?, 'free', ?, datetime('now', '+7 days'))`
+  ).bind(user.id, user.email || null, CONFIG.START_CREDITS).run();
+  return env.NEPTUNE_DB.prepare(
+    "SELECT id, email, tier, credits, credits_reset_at, custom_memory, created_at, updated_at FROM neptune_profiles WHERE id = ?"
+  ).bind(user.id).first();
+}
 
-  const existing = await read();
-  if (existing) return existing;
+async function refreshWeeklyCredits(env, userId) {
+  await env.NEPTUNE_DB.prepare(
+    `UPDATE neptune_profiles
+     SET credits = ?, credits_reset_at = datetime('now', '+7 days'), updated_at = datetime('now')
+     WHERE id = ? AND datetime(credits_reset_at) <= datetime('now')`
+  ).bind(CONFIG.WEEKLY_CREDITS, userId).run();
+  return env.NEPTUNE_DB.prepare(
+    "SELECT credits FROM neptune_profiles WHERE id = ?"
+  ).bind(userId).first();
+}
 
-  await fetch(base, {
-    method: "POST",
-    headers: serviceHeaders(env, { Prefer: "resolution=ignore-duplicates,return=minimal" }),
-    body: JSON.stringify({
-      id: user.id,
-      email: user.email,
-      tier: "free",
-      credits: CONFIG.START_CREDITS,
-      credits_reset_at: new Date(Date.now() + CONFIG.WEEKLY_RESET_DAYS * DAY_MS).toISOString(),
-    }),
-  });
-  return read();
+async function spendCredits(env, userId, amount) {
+  const row = await env.NEPTUNE_DB.prepare(
+    "UPDATE neptune_profiles SET credits = credits - ?, updated_at = datetime('now') WHERE id = ? AND credits >= ? RETURNING credits"
+  ).bind(amount, userId, amount).first();
+  return row ? row.credits : null;
+}
+
+async function refundCredits(env, userId, amount) {
+  const row = await env.NEPTUNE_DB.prepare(
+    "UPDATE neptune_profiles SET credits = credits + ?, updated_at = datetime('now') WHERE id = ? RETURNING credits"
+  ).bind(amount, userId).first();
+  return row ? row.credits : null;
 }
 
 function describeAccess(profile) {
@@ -175,13 +186,10 @@ async function handleMe(request, env) {
       ...publicConfig(),
     });
   }
-  const refreshed = await rpc(env, "neptune_refresh_weekly_credits", { p_uid: user.id });
-  if (!refreshed.ok || typeof refreshed.value !== "number") {
-    return jsonResponse({ signedIn: true, setupError: true, error: "Weekly credits could not be refreshed.", ...publicConfig() }, 500);
-  }
-  const currentProfile = await ensureProfile(env, user);
+  const currentProfile = await refreshWeeklyCredits(env, user.id);
   if (!currentProfile) return jsonResponse({ signedIn: true, setupError: true, ...publicConfig() }, 500);
-  return jsonResponse(describeAccess(currentProfile));
+  const completeProfile = await ensureProfile(env, user);
+  return jsonResponse(describeAccess({ ...completeProfile, credits: currentProfile.credits }));
 }
 
 // ============================================================================
@@ -190,24 +198,25 @@ async function handleMe(request, env) {
 async function handleChats(request, env) {
   const user = await getUser(request, env);
   if (!user) return jsonResponse({ error: "Not signed in." }, 401);
-  const base = `${supabaseBase(env)}/rest/v1/neptune_chats`;
+  if (!env.NEPTUNE_DB) return jsonResponse({ error: "Cloud chat storage is not configured." }, 503);
 
   if (request.method === "GET") {
-    const url = `${base}?select=chat_id,title,workspace_id,messages,updated_at,created_at&user_id=eq.${encodeURIComponent(user.id)}&order=updated_at.desc&limit=100`;
-    const response = await fetch(url, { headers: serviceHeaders(env) });
-    if (!response.ok) return jsonResponse({ error: "Cloud chat history could not be loaded." }, 502);
-    const rows = await response.json();
-    return jsonResponse({ chats: Array.isArray(rows) ? rows : [] });
+    const result = await env.NEPTUNE_DB.prepare(
+      "SELECT chat_id, title, workspace_id, json(messages) AS messages, updated_at, created_at FROM neptune_chats WHERE user_id = ? ORDER BY updated_at DESC LIMIT 100"
+    ).bind(user.id).all();
+    const chats = (result.results || []).map((row) => ({
+      ...row,
+      messages: typeof row.messages === "string" ? JSON.parse(row.messages) : row.messages,
+    }));
+    return jsonResponse({ chats });
   }
 
   if (request.method === "DELETE") {
     const chatId = new URL(request.url).searchParams.get("chat_id") || "";
     if (!chatId || chatId.length > 100) return jsonResponse({ error: "A valid chat ID is required." }, 400);
-    const response = await fetch(`${base}?user_id=eq.${encodeURIComponent(user.id)}&chat_id=eq.${encodeURIComponent(chatId)}`, {
-      method: "DELETE",
-      headers: serviceHeaders(env, { Prefer: "return=minimal" }),
-    });
-    if (!response.ok) return jsonResponse({ error: "Chat could not be deleted from cloud history." }, 502);
+    await env.NEPTUNE_DB.prepare(
+      "DELETE FROM neptune_chats WHERE user_id = ? AND chat_id = ?"
+    ).bind(user.id, chatId).run();
     return jsonResponse({ deleted: true });
   }
 
@@ -218,7 +227,7 @@ async function handleChats(request, env) {
     return jsonResponse({ error: "Send a list of up to 100 chats." }, 400);
   }
 
-  const rows = [];
+  const statements = [];
   for (const chat of incoming) {
     if (!chat || typeof chat !== "object" || Array.isArray(chat)) continue;
     const chatId = typeof chat.id === "string" ? chat.id.trim() : "";
@@ -238,43 +247,39 @@ async function handleChats(request, env) {
         }));
       }
       if (typeof message.mediaType === "string") item.mediaType = message.mediaType.slice(0, 30);
-      if (!message.mediaPath && typeof message.mediaUrl === "string" && /^https:\/\//i.test(message.mediaUrl)) item.mediaUrl = message.mediaUrl.slice(0, 2000);
-      if (typeof message.mediaPath === "string" && message.mediaPath.startsWith(user.id + "/") && !message.mediaPath.includes("..")) item.mediaPath = message.mediaPath.slice(0, 500);
+      if (!message.mediaPath && typeof message.mediaUrl === "string" && /^https:///i.test(message.mediaUrl)) item.mediaUrl = message.mediaUrl.slice(0, 2000);
       if (typeof message.mediaPath === "string" && message.mediaPath.startsWith(user.id + "/") && !message.mediaPath.includes("..")) item.mediaPath = message.mediaPath.slice(0, 500);
       if (Array.isArray(message.sources)) item.sources = message.sources.slice(0, 10).map((source) => ({
         title: typeof source?.title === "string" ? source.title.slice(0, 300) : "",
-        uri: typeof source?.uri === "string" && /^https?:\/\//i.test(source.uri) ? source.uri.slice(0, 2000) : "",
+        uri: typeof source?.uri === "string" && /^https?:///i.test(source.uri) ? source.uri.slice(0, 2000) : "",
       })).filter((source) => source.uri);
       if (typeof message.notice === "string") item.notice = message.notice.slice(0, 1000);
       messages.push(item);
     }
-    const row = {
-      user_id: user.id,
-      chat_id: chatId,
-      title: typeof chat.title === "string" ? chat.title.slice(0, 200) : "New chat",
-      workspace_id: typeof chat.workspaceId === "string" ? chat.workspaceId.slice(0, 100) : null,
-      messages,
-      updated_at: typeof chat.updatedAt === "string" && Number.isFinite(Date.parse(chat.updatedAt))
-        ? new Date(chat.updatedAt).toISOString() : new Date().toISOString(),
-    };
-    if (new TextEncoder().encode(JSON.stringify(row.messages)).byteLength > 500 * 1024) {
+    const serialized = JSON.stringify(messages);
+    if (new TextEncoder().encode(serialized).byteLength > 500 * 1024) {
       return jsonResponse({ error: "A chat is too large to sync. Remove large attachments and try again." }, 413);
     }
-    rows.push(row);
+    statements.push(env.NEPTUNE_DB.prepare(
+      `INSERT INTO neptune_chats (user_id, chat_id, title, workspace_id, messages, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, chat_id) DO UPDATE SET
+         title = excluded.title, workspace_id = excluded.workspace_id,
+         messages = excluded.messages, updated_at = excluded.updated_at`
+    ).bind(
+      user.id,
+      chatId,
+      typeof chat.title === "string" ? chat.title.slice(0, 200) : "New chat",
+      typeof chat.workspaceId === "string" ? chat.workspaceId.slice(0, 100) : null,
+      serialized,
+      typeof chat.updatedAt === "string" && Number.isFinite(Date.parse(chat.updatedAt))
+        ? new Date(chat.updatedAt).toISOString() : new Date().toISOString()
+    ));
   }
 
-  if (!rows.length) return jsonResponse({ saved: 0 });
-  const response = await fetch(`${base}?on_conflict=user_id,chat_id`, {
-    method: "POST",
-    headers: serviceHeaders(env, { Prefer: "resolution=merge-duplicates,return=minimal" }),
-    body: JSON.stringify(rows),
-  });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("Neptune cloud chat sync failed:", response.status, detail.slice(0, 500));
-    return jsonResponse({ error: "Cloud chat history could not be saved." }, 502);
-  }
-  return jsonResponse({ saved: rows.length });
+  if (!statements.length) return jsonResponse({ saved: 0 });
+  await env.NEPTUNE_DB.batch(statements);
+  return jsonResponse({ saved: statements.length });
 }
 
 // ============================================================================
@@ -356,12 +361,9 @@ async function handleMemory(request, env) {
     enabled: body.enabled !== false,
     instructions: typeof body.instructions === "string" ? body.instructions.trim().slice(0, 1200) : "",
   };
-  const response = await fetch(`${supabaseBase(env)}/rest/v1/neptune_profiles?id=eq.${encodeURIComponent(user.id)}`, {
-    method: "PATCH",
-    headers: serviceHeaders(env, { Prefer: "return=minimal" }),
-    body: JSON.stringify({ custom_memory: JSON.stringify(saved), updated_at: new Date().toISOString() }),
-  });
-  if (!response.ok) return jsonResponse({ error: "Your private Neptune memory could not be saved." }, 502);
+  await env.NEPTUNE_DB.prepare(
+    "UPDATE neptune_profiles SET custom_memory = ?, updated_at = datetime('now') WHERE id = ?"
+  ).bind(JSON.stringify(saved), user.id).run();
   return jsonResponse({ saved: true, memories: memories.length });
 }
 
@@ -406,7 +408,7 @@ async function gateGuestChat(request, env) {
 
   const ip = request.headers.get("CF-Connecting-IP");
   if (!ip) return jsonResponse({ error: "Guest usage protection is unavailable. Please sign in and try again." }, 503);
-  if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.NEPTUNE_DB) {
     return jsonResponse({ error: "Guest usage protection is not configured." }, 503);
   }
 
@@ -420,21 +422,30 @@ async function gateGuestChat(request, env) {
     );
     const signature = await crypto.subtle.sign("HMAC", hmacKey, new TextEncoder().encode(ip));
     const guestKey = Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, "0")).join("");
-    const quota = await rpc(env, "neptune_consume_guest_request", {
-      p_guest_key: guestKey,
-      p_limit: GUEST_CHAT_LIMIT,
-    });
-    if (!quota.ok) return jsonResponse({ error: "Guest usage protection is temporarily unavailable. Please try again." }, 503);
-    const row = Array.isArray(quota.value) ? quota.value[0] : quota.value;
-    if (!row || row.allowed !== true) {
+    const row = await env.NEPTUNE_DB.prepare(
+      `INSERT INTO neptune_guest_usage (guest_key, window_started_at, request_count)
+       VALUES (?, unixepoch(), 1)
+       ON CONFLICT(guest_key) DO UPDATE SET
+         window_started_at = CASE
+           WHEN neptune_guest_usage.window_started_at <= unixepoch() - 604800 THEN unixepoch()
+           ELSE neptune_guest_usage.window_started_at END,
+         request_count = CASE
+           WHEN neptune_guest_usage.window_started_at <= unixepoch() - 604800 THEN 1
+           ELSE min(neptune_guest_usage.request_count + 1, ?) END,
+         updated_at = datetime('now')
+       RETURNING request_count, window_started_at`
+    ).bind(guestKey, GUEST_CHAT_LIMIT + 1).first();
+    if (!row) return jsonResponse({ error: "Guest usage protection is temporarily unavailable. Please try again." }, 503);
+    if (row.request_count > GUEST_CHAT_LIMIT) {
       return jsonResponse({
         error: "You have reached the guest chat limit. Sign in to continue using Neptune.",
-        remaining: row && Number.isInteger(row.remaining) ? row.remaining : 0,
-        resetAt: row && row.reset_at ? row.reset_at : null,
+        remaining: 0,
+        resetAt: new Date((row.window_started_at + 604800) * 1000).toISOString(),
       }, 429);
     }
     return null;
   } catch (err) {
+    console.error("Neptune D1 guest quota failed:", err);
     return jsonResponse({ error: "Guest usage protection is temporarily unavailable. Please try again." }, 503);
   }
 }
@@ -489,16 +500,13 @@ async function handleGenerate(request, env) {
     if (!env.GEMINI_API_KEY) return jsonResponse({ error: "Image generation is not configured yet. No credits were charged." }, 503);
     const profile = await ensureProfile(env, user);
     if (!profile) return jsonResponse({ error: "Your credit account could not be loaded." }, 500);
-    const refreshed = await rpc(env, "neptune_refresh_weekly_credits", { p_uid: user.id });
-    if (!refreshed.ok || typeof refreshed.value !== "number") {
-      return jsonResponse({ error: "Your weekly credit balance could not be refreshed. No credits were charged." }, 503);
-    }
-    const spent = await rpc(env, "neptune_spend_credits", { uid: user.id, amount: cost });
-    if (!spent.ok) return jsonResponse({ error: "Credits could not be checked. No image was generated." }, 503);
-    if (spent.value === null || spent.value === undefined) {
+    await refreshWeeklyCredits(env, user.id);
+    const spentValue = await spendCredits(env, user.id, cost);
+    if (spentValue === null || spentValue === undefined) {
       const latest = await ensureProfile(env, user);
       return jsonResponse({ error: "You do not have enough credits for this image.", credits: latest ? latest.credits : 0 }, 402);
     }
+    const spent = { value: spentValue };
     let uploadedPath = null;
     try {
       const generated = await callGemini(env, CONFIG.GEMINI_IMAGE_MODEL, {
@@ -537,7 +545,7 @@ async function handleGenerate(request, env) {
           method: "DELETE", headers: serviceHeaders(env),
         }).catch(() => {});
       }
-      await rpc(env, "neptune_refund_credits", { uid: user.id, amount: cost });
+      await refundCredits(env, user.id, cost);
       console.error("Neptune image generation failed:",error);return jsonResponse({error:"Neptune could not create that image. Your credit has been refunded. Please try a different prompt or try again later."},502);
     }
   } catch (err) {
@@ -796,27 +804,28 @@ async function voiceGate(request, env) {
   }
   const access = describeAccess(profile);
   const limit = CONFIG.VOICE_LIMIT_FREE;
-  const used = await rpc(env, "neptune_use_voice", { uid: user.id, daily_limit: limit });
-  if (!used.ok) {
+  const usageDate = new Date().toISOString().slice(0, 10);
+  let used;
+  try {
+    used = await env.NEPTUNE_DB.prepare(
+      `INSERT INTO neptune_voice_usage (user_id, usage_date, count)
+       VALUES (?, ?, 1)
+       ON CONFLICT(user_id, usage_date) DO UPDATE SET count = count + 1
+       WHERE neptune_voice_usage.count < ?
+       RETURNING count`
+    ).bind(user.id, usageDate, limit).first();
+  } catch (error) {
+    return { response: jsonResponse({ error: "Voice usage tracking is temporarily unavailable." }, 503) };
+  }
+  if (!used) {
     return {
-      response: jsonResponse(
-        { error: "Voice is not set up yet. Run the SQL setup in Supabase." },
-        500
-      ),
+      response: jsonResponse({
+        error: `You have used today's ${limit} voice requests. Your daily voice limit has been reached.`,
+        limitReached: true,
+      }, 429),
     };
   }
-  if (used.value === null || used.value === undefined) {
-    return {
-      response: jsonResponse(
-        {
-          error: `You have used today's ${limit} voice requests. Your daily voice limit has been reached.`,
-          limitReached: true,
-        },
-        429
-      ),
-    };
-  }
-  return { user, access, remaining: used.value };
+  return { user, access, remaining: limit - used.count };
 }
 
 const TTS_VOICES = new Set([
@@ -963,41 +972,18 @@ async function handleVoice(request, env) {
 async function handleDeleteAccount(request, env) {
   const user = await getUser(request, env);
   if (!user) return jsonResponse({ error: "Not signed in." }, 401);
-
-  const userId = encodeURIComponent(user.id);
-  const base = supabaseBase(env);
-  // Delete child records first. Deleting sessions also cascades their messages.
-  // Never delete auth.users or public.profiles: those belong to shared identity
-  // and Neptune Wallet, respectively.
-  const aiTables = [
-    ["neptune_chats", `user_id=eq.${userId}`],
-    ["neptune_messages", `user_id=eq.${userId}`],
-    ["neptune_sessions", `user_id=eq.${userId}`],
-    ["neptune_prompts", `user_id=eq.${userId}`],
-    ["neptune_personas", `user_id=eq.${userId}`],
-    ["neptune_workspaces", `user_id=eq.${userId}`],
-    ["neptune_voice_usage", `user_id=eq.${userId}`],
-    ["neptune_profiles", `id=eq.${userId}`],
-  ];
+  if (!env.NEPTUNE_DB) return jsonResponse({ error: "Neptune data storage is not configured." }, 503);
 
   try {
-    for (const [table, filter] of aiTables) {
-      const response = await fetch(`${base}/rest/v1/${table}?${filter}`, {
-        method: "DELETE",
-        headers: serviceHeaders(env, { Prefer: "return=minimal" }),
-      });
-      if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        console.error("Neptune AI data deletion failed for", table, response.status, detail);
-        return jsonResponse({
-          error: "Neptune AI data deletion is incomplete. Your shared login and Neptune Wallet data were not intentionally deleted. Please retry or contact support."
-        }, 500);
-      }
-    }
-
+    await env.NEPTUNE_DB.batch([
+      env.NEPTUNE_DB.prepare("DELETE FROM neptune_chats WHERE user_id = ?").bind(user.id),
+      env.NEPTUNE_DB.prepare("DELETE FROM neptune_voice_usage WHERE user_id = ?").bind(user.id),
+      env.NEPTUNE_DB.prepare("DELETE FROM neptune_profiles WHERE id = ?").bind(user.id),
+    ]);
+    // Shared Supabase Auth and all Wallet-owned tables are intentionally untouched.
     return jsonResponse({ deleted: true, scope: "neptune_ai_only", sharedLoginPreserved: true });
   } catch (err) {
-    console.error("Neptune AI account data deletion failed:", err);
+    console.error("Neptune D1 account data deletion failed:", err);
     return jsonResponse({ error: "Neptune AI data deletion failed. Please try again." }, 500);
   }
 }

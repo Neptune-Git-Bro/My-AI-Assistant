@@ -954,6 +954,53 @@ async function handleVoice(request, env) {
   });
 }
 
+// Delete only objects beneath the verified user's private media prefix.
+async function deleteUserGeneratedMedia(env, userId) {
+  const prefix = userId + "/";
+  const objects = [];
+  const pageSize = 100;
+  let offset = 0;
+
+  // Collect first, then delete. This keeps offset pagination stable while listing.
+  while (true) {
+    const response = await fetch(`${supabaseBase(env)}/storage/v1/object/list/neptune-generated-media`, {
+      method: "POST",
+      headers: serviceHeaders(env),
+      body: JSON.stringify({
+        prefix,
+        limit: pageSize,
+        offset,
+        sortBy: { column: "name", order: "asc" },
+      }),
+    });
+    if (!response.ok) throw new Error("Private media listing failed.");
+    const rows = await response.json();
+    if (!Array.isArray(rows)) throw new Error("Private media listing returned an invalid response.");
+
+    for (const row of rows) {
+      if (!row || typeof row.name !== "string" || !row.name || row.name.startsWith("/") ||
+          row.name.split("/").some((part) => !part || part === "." || part === "..")) {
+        throw new Error("Private media listing returned an unsafe object path.");
+      }
+      objects.push(prefix + row.name);
+      if (objects.length > 10000) throw new Error("Too many private media objects to safely delete in one request.");
+    }
+
+    if (rows.length < pageSize) break;
+    offset += rows.length;
+  }
+
+  for (let index = 0; index < objects.length; index += pageSize) {
+    const response = await fetch(`${supabaseBase(env)}/storage/v1/object/neptune-generated-media`, {
+      method: "DELETE",
+      headers: serviceHeaders(env),
+      body: JSON.stringify({ prefixes: objects.slice(index, index + pageSize) }),
+    });
+    if (!response.ok) throw new Error("Private media deletion failed.");
+  }
+  return objects.length;
+}
+
 // ============================================================================
 // /api/account/delete - deletes Neptune AI data only; preserves shared login
 // and all Neptune Wallet records in this shared Supabase project.
@@ -964,15 +1011,18 @@ async function handleDeleteAccount(request, env) {
   if (!env.NEPTUNE_DB) return jsonResponse({ error: "Neptune data storage is not configured." }, 503);
 
   try {
+    // Remove private generated media first. If storage deletion fails, retain the
+    // D1 records so the user can retry and the request is not reported as complete.
+    const deletedMediaObjects = await deleteUserGeneratedMedia(env, user.id);
     await env.NEPTUNE_DB.batch([
       env.NEPTUNE_DB.prepare("DELETE FROM neptune_chats WHERE user_id = ?").bind(user.id),
       env.NEPTUNE_DB.prepare("DELETE FROM neptune_voice_usage WHERE user_id = ?").bind(user.id),
       env.NEPTUNE_DB.prepare("DELETE FROM neptune_profiles WHERE id = ?").bind(user.id),
     ]);
     // Shared Supabase Auth and all Wallet-owned tables are intentionally untouched.
-    return jsonResponse({ deleted: true, scope: "neptune_ai_only", sharedLoginPreserved: true });
+    return jsonResponse({ deleted: true, scope: "neptune_ai_only", deletedMediaObjects, sharedLoginPreserved: true });
   } catch (err) {
-    console.error("Neptune D1 account data deletion failed:", err);
-    return jsonResponse({ error: "Neptune AI data deletion failed. Please try again." }, 500);
+    console.error("Neptune AI account data deletion failed:", err);
+    return jsonResponse({ error: "Neptune AI data deletion could not be completed. Please try again." }, 500);
   }
 }

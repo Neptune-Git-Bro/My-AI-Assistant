@@ -673,7 +673,7 @@ test("account deletion removes only the verified user's generated media before D
       assert.equal(options.method, "POST");
       const body = JSON.parse(options.body);
       assert.equal(body.prefix, "test-user-id/");
-      return json([{ name: "image-one.png" }, { name: "folder/image-two.jpg" }]);
+      return json([{ name: "nested-folder", id: null, metadata: null }, { name: "image-one.png", id: "object-1" }, { name: "folder/image-two.jpg", id: "object-2" }]);
     }
     if (target.endsWith("/storage/v1/object/neptune-generated-media")) {
       assert.equal(options.method, "DELETE");

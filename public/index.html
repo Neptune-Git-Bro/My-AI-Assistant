@@ -1923,6 +1923,35 @@
       .neptune-controls .control-select { padding:7px; }
     }
 
+
+    /* Keep AI mode controls tucked into a compact header menu. */
+    .ai-mode-menu { position:relative; flex:0 0 auto; }
+    .ai-mode-trigger { list-style:none; cursor:pointer; }
+    .ai-mode-trigger::-webkit-details-marker { display:none; }
+    .ai-mode-menu[open] .ai-mode-trigger { background:var(--surface-2); border-color:var(--line-strong); }
+    .ai-mode-panel {
+      position:absolute; z-index:80; top:calc(100% + 10px); right:0;
+      width:min(290px, calc(100vw - 24px)); padding:14px;
+      border:1px solid var(--line); border-radius:17px;
+      background:var(--surface-solid); box-shadow:0 18px 48px rgba(0,0,0,.32);
+    }
+    .ai-mode-heading { margin:0 0 10px; color:var(--text); font-size:13px; font-weight:750; }
+    .ai-mode-panel .neptune-controls {
+      display:flex !important; flex-direction:column; align-items:stretch;
+      gap:9px; width:100%; min-width:0; padding:0;
+    }
+    .ai-mode-panel .control-select {
+      display:flex; flex-direction:column; align-items:stretch; gap:5px;
+      width:100%; min-width:0; min-height:0; padding:9px 10px;
+    }
+    .ai-mode-panel .control-select span { font-size:11px; color:var(--text-3); }
+    .ai-mode-panel .control-select select { width:100%; max-width:none; min-width:0; text-align:left; }
+    .ai-mode-panel .agent-toggle { width:100%; min-height:40px; }
+    @media(max-width:600px) {
+      .ai-mode-panel { top:calc(100% + 8px); }
+      .ai-mode-panel .neptune-controls { grid-template-columns:minmax(0,1fr); }
+    }
+
 </style>
 </head>
 <body>
@@ -2175,6 +2204,17 @@
         <div class="brand"><svg class="logo"><use href="#logo"/></svg>Neptune</div>
       </div>
       <div class="tb-right">
+        <details class="ai-mode-menu" id="aiModeMenu">
+          <summary class="icon-btn ai-mode-trigger" aria-label="AI modes" title="AI modes"><svg class="i"><use href="#i-settings"/></svg></summary>
+          <div class="ai-mode-panel">
+            <div class="ai-mode-heading">AI modes</div>
+            <div class="neptune-controls" id="neptuneControls">
+              <label class="control-select"><span>Response</span><select id="responseMode"><option value="automatic">Automatic</option><option value="quick">Quick</option><option value="balanced">Balanced</option><option value="deep">Deep Think</option></select></label>
+              <label class="control-select"><span>Specialist</span><select id="specialistMode"><option value="general">General</option><option value="scholar">Scholar</option><option value="developer">Developer</option><option value="researcher">Researcher</option><option value="creator">Creator</option><option value="analyst">Analyst</option><option value="business">Business</option></select></label>
+              <button type="button" class="agent-toggle" id="agentToggle" data-action="toggle-agent" aria-pressed="false">Agent Mode</button>
+            </div>
+          </div>
+        </details>
         <button class="plan-pill" id="planPill" data-action="open-upgrade"></button>
         <button class="icon-btn" data-action="new-chat" aria-label="New chat"><svg class="i"><use href="#i-newchat"/></svg></button>
       </div>
@@ -2184,11 +2224,6 @@
 
     <div class="composer">
       <div class="chips-row" id="chipsRow" hidden></div>
-      <div class="neptune-controls" id="neptuneControls">
-        <label class="control-select"><span>Response</span><select id="responseMode"><option value="automatic">Automatic</option><option value="quick">Quick</option><option value="balanced">Balanced</option><option value="deep">Deep Think</option></select></label>
-        <label class="control-select"><span>Specialist</span><select id="specialistMode"><option value="general">General</option><option value="scholar">Scholar</option><option value="developer">Developer</option><option value="researcher">Researcher</option><option value="creator">Creator</option><option value="analyst">Analyst</option><option value="business">Business</option></select></label>
-        <button type="button" class="agent-toggle" id="agentToggle" data-action="toggle-agent" aria-pressed="false">Agent Mode</button>
-      </div>
       <div class="pill">
         <button class="round faint" data-action="open-sheet" aria-label="Add to chat"><svg class="i"><use href="#i-plus"/></svg></button>
         <textarea id="promptInput" rows="1" maxlength="4000" placeholder="Ask Neptune anything" aria-label="Message"></textarea>

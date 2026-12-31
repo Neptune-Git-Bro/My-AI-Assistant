@@ -157,17 +157,6 @@ function describeAccess(profile) {
   };
 }
 
-async function rpc(env, fn, args) {
-  const res = await fetch(`${supabaseBase(env)}/rest/v1/rpc/${fn}`, {
-    method: "POST",
-    headers: serviceHeaders(env),
-    body: JSON.stringify(args),
-  });
-  if (!res.ok) return { ok: false, value: null };
-  const text = await res.text();
-  return { ok: true, value: text ? JSON.parse(text) : null };
-}
-
 // ============================================================================
 // /api/me  - authenticated account and current weekly credit balance
 // ============================================================================

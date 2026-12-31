@@ -377,7 +377,9 @@ test("image generation spends one credit only after a successful private upload"
     if (value.includes("/rest/v1/rpc/neptune_spend_credits")) return json(14);
     if (value.includes("generativelanguage.googleapis.com")) {
       const requestBody = JSON.parse(options.body);
+      assert.match(value, /models\/gemini-nano-banana-2\.1:generateContent/);
       assert.deepEqual(requestBody.generationConfig.responseModalities, ["TEXT", "IMAGE"]);
+      assert.deepEqual(requestBody.generationConfig.imageConfig, { aspectRatio: "1:1", imageSize: "1K" });
       return json({ candidates: [{ content: { parts: [
         { text: "Created your image." },
         { inlineData: { mimeType: "image/png", data: "iVBORw0KGgo=" } },

@@ -609,3 +609,48 @@ test("voice system prompt keeps Neptune warm and supports Nigerian Pidgin natura
   assert.match(workerSource, /Nigerian Pidgin/);
   assert.match(workerSource, /do not force Pidgin/);
 });
+
+test("cloud chat sync keeps only valid HTTP(S) source URLs", async () => {
+  let savedMessages = null;
+  const db = mockD1({
+    batch(items) {
+      savedMessages = JSON.parse(items[0].values[4]);
+      return items.map(() => ({ success: true }));
+    },
+  });
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    throw new Error("Unexpected request: " + String(url));
+  };
+  try {
+    const request = new Request("https://neptune.test/api/chats", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer test-user-token",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        chats: [{
+          id: "chat_sources",
+          messages: [{
+            role: "assistant",
+            text: "Sources",
+            sources: [
+              { title: "Safe", uri: "https://example.com/article" },
+              { title: "Other scheme", uri: "ftp://example.com/file" },
+              { title: "Also safe", uri: "http://example.org" },
+            ],
+          }],
+        }],
+      }),
+    });
+    const response = await worker.fetch(request, { ...env, NEPTUNE_DB: db });
+    assert.equal(response.status, 200);
+    assert.deepEqual(savedMessages[0].sources, [
+      { title: "Safe", uri: "https://example.com/article" },
+      { title: "Also safe", uri: "http://example.org" },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

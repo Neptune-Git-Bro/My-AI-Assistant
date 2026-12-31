@@ -4564,8 +4564,12 @@
     if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(hover: hover)").matches) { e.preventDefault(); sendMessage(); }
   });
   $("chatSearch").addEventListener("input", renderChatList);
-  $("responseMode").addEventListener("change",e=>{assistantMode=e.target.value;accountSet("neptune_ai_mode",assistantMode);renderNeptuneControls();});
-  $("specialistMode").addEventListener("change",e=>{specialistMode=e.target.value;accountSet("neptune_specialist",specialistMode);renderNeptuneControls();});
+  // Header controls were removed from the UI. Keep these listeners optional so
+  // their absence cannot abort application startup and leave the splash visible.
+  const responseModeControl = $("responseMode");
+  if (responseModeControl) responseModeControl.addEventListener("change", e => { assistantMode = e.target.value; accountSet("neptune_ai_mode", assistantMode); renderNeptuneControls(); });
+  const specialistModeControl = $("specialistMode");
+  if (specialistModeControl) specialistModeControl.addEventListener("change", e => { specialistMode = e.target.value; accountSet("neptune_specialist", specialistMode); renderNeptuneControls(); });
   $("memNewInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); const add = document.querySelector("[data-action=add-memory]"); if (add) add.click(); }
   });

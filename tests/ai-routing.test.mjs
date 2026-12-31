@@ -265,7 +265,7 @@ test("cloud chat deletion is restricted to the verified user and requested chat"
         deleteSql = sql;
         deleteBindings = values;
       }
-      return originalBind(...values);
+      return originalBind.call(statement, ...values);
     };
     return statement;
   };
@@ -369,7 +369,7 @@ test("private memory writes are bound to the verified user and enforce limits in
         updateSql = sql;
         updateBindings = values;
       }
-      return originalBind(...values);
+      return originalBind.call(statement, ...values);
     };
     return statement;
   };

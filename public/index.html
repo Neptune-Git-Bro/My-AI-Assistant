@@ -1952,6 +1952,33 @@
       .ai-mode-panel .neptune-controls { grid-template-columns:minmax(0,1fr); }
     }
 
+
+    /* Clean, focused home screen: fewer actions with clear hierarchy. */
+    .home-redesign { width:min(100%,760px); margin:auto; padding:clamp(28px,7vh,76px) 12px 36px; gap:30px; }
+    .home-hero { margin:0; padding:0 8px; text-align:left; }
+    .home-hero .home-kicker { margin:0 0 18px; }
+    .home-hero h1 { max-width:none; margin:0; text-align:left; font-size:clamp(32px,5vw,46px); line-height:1.08; letter-spacing:-.045em; }
+    .home-hero .home-subtitle { max-width:none; margin:12px 0 0; font-size:15px; line-height:1.55; color:var(--text-2); }
+    .home-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; width:100%; }
+    .home-action { display:flex; align-items:center; gap:13px; min-width:0; min-height:88px; padding:16px; text-align:left; border:1px solid var(--line); border-radius:17px; background:var(--surface); color:var(--text); transition:background .18s,border-color .18s,transform .18s; }
+    .home-action:hover { background:var(--surface-2); border-color:var(--accent); transform:translateY(-1px); }
+    .home-action-icon { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; border-radius:13px; background:var(--accent-soft); color:var(--accent); }
+    .home-action-icon .i { width:21px; height:21px; }
+    .home-action-copy { display:flex; flex:1; flex-direction:column; gap:4px; min-width:0; }
+    .home-action-copy b { font-size:14px; font-weight:700; }
+    .home-action-copy small { color:var(--text-3); font-size:12px; line-height:1.4; }
+    .home-action-arrow { color:var(--text-3); font-size:22px; line-height:1; }
+    @media(max-width:600px) {
+      .home-redesign { padding:clamp(30px,8vh,64px) 4px 26px; gap:24px; }
+      .home-hero { padding:0 5px; }
+      .home-hero .home-kicker { margin-bottom:15px; }
+      .home-hero h1 { font-size:clamp(30px,8.5vw,38px); }
+      .home-hero .home-subtitle { font-size:14px; }
+      .home-actions { grid-template-columns:minmax(0,1fr); gap:9px; }
+      .home-action { min-height:72px; padding:12px 14px; border-radius:14px; }
+      .home-action-icon { width:38px; height:38px; flex-basis:38px; }
+    }
+
 </style>
 </head>
 <body>
@@ -3308,23 +3335,25 @@
 
   function homeHtml() {
     const name = firstName();
-    const hello = name ? "Hi " + escapeHtml(name) + ", let\u2019s get into it" : "Hi, let\u2019s get into it";
-    const row = (ico, label, kind) => {
-      const ready = ["voice", "image", "write"].includes(kind);
-      const suffix = ready ? ' data-action="suggest" data-kind="' + kind + '"' : ' disabled title="Media provider setup required"';
-      return '<button class="sg"' + suffix + '>' + icon(ico) + "<span>" + label + (ready ? "" : " · Setup required") + "</span></button>";
-    };
-    return '<div class="home"><div class="home-top"><svg class="logo"><use href="#logo"/></svg><div class="home-kicker">' + icon("sparkles") + ' YOUR CREATIVE WORKSPACE</div><h1>' + hello + "</h1><p class=\"home-subtitle\">Think clearly. Create boldly. Bring your ideas to life with Neptune.</p></div>" +
-      '<div class="suggest">' +
-      row("headphones", "Start a voice chat", "voice") +
-      row("gallery", "Create an image", "image") +
-      row("music", "Compose a track", "music") +
-      row("video", "Create a video", "video") +
-      row("gif", "Make an animated GIF", "gif") +
-      row("pencil", "Write or edit", "write") +
-      "</div></div>";
+    const hello = name ? "Hi " + escapeHtml(name) : "Welcome to Neptune";
+    const tile = (ico, title, description, kind) =>
+      '<button class="home-action" data-action="suggest" data-kind="' + kind + '">' +
+      '<span class="home-action-icon">' + icon(ico) + '</span>' +
+      '<span class="home-action-copy"><b>' + title + '</b><small>' + description + '</small></span>' +
+      '<span class="home-action-arrow" aria-hidden="true">›</span></button>';
+    return '<div class="home home-redesign">' +
+      '<section class="home-top home-hero">' +
+      '<div class="home-kicker">' + icon("sparkles") + ' YOUR AI WORKSPACE</div>' +
+      '<h1>' + hello + '</h1>' +
+      '<p class="home-subtitle">What would you like to work on today?</p>' +
+      '</section>' +
+      '<section class="home-actions" aria-label="Get started">' +
+      tile("message-circle", "Start a conversation", "Ask anything or explore an idea", "chat") +
+      tile("gallery", "Create an image", "Turn a prompt into a visual", "image") +
+      tile("headphones", "Talk to Neptune", "Start a voice conversation", "voice") +
+      tile("pencil", "Write or edit", "Draft, improve or rewrite text", "write") +
+      '</section></div>';
   }
-
   function messageHtml(m, i) {
     if (m.role === "user") {
       if (editingMsgIndex === i) {

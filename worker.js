@@ -240,7 +240,7 @@ async function handleChats(request, env) {
       if (typeof message.mediaPath === "string" && message.mediaPath.startsWith(user.id + "/") && !message.mediaPath.includes("..")) item.mediaPath = message.mediaPath.slice(0, 500);
       if (Array.isArray(message.sources)) item.sources = message.sources.slice(0, 10).map((source) => ({
         title: typeof source?.title === "string" ? source.title.slice(0, 300) : "",
-        uri: typeof source?.uri === "string" && /^https?:///i.test(source.uri) ? source.uri.slice(0, 2000) : "",
+        uri: typeof source?.uri === "string" && /^https?:\/\//i.test(source.uri) ? source.uri.slice(0, 2000) : "",
       })).filter((source) => source.uri);
       if (typeof message.notice === "string") item.notice = message.notice.slice(0, 1000);
       messages.push(item);

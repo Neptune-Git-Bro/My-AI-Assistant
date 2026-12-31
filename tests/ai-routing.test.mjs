@@ -253,29 +253,35 @@ test("cloud chat writes use the verified user ID and strip client attachment thu
 });
 
 test("cloud chat deletion is restricted to the verified user and requested chat", async () => {
-  let deleteUrl = "";
-  globalThis.fetch = async (url, options = {}) => {
-    const value = String(url);
-    if (value.includes("/auth/v1/user")) return authResponse();
-    if (value.includes("/rest/v1/neptune_chats")) {
-      deleteUrl = value;
-      assert.equal(options.method, "DELETE");
-      return new Response(null, { status: 204 });
-    }
-    throw new Error("Unexpected request: " + value);
+  let deleteSql = "";
+  let deleteBindings = [];
+  const db = mockD1();
+  const originalPrepare = db.prepare;
+  db.prepare = (sql) => {
+    const statement = originalPrepare(sql);
+    const originalBind = statement.bind;
+    statement.bind = (...values) => {
+      if (sql.startsWith("DELETE FROM neptune_chats")) {
+        deleteSql = sql;
+        deleteBindings = values;
+      }
+      return originalBind(...values);
+    };
+    return statement;
+  };
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    throw new Error("Unexpected request: " + String(url));
   };
   try {
     const request = new Request("https://neptune.test/api/chats?chat_id=chat_1", {
       method: "DELETE",
       headers: { Authorization: "Bearer test-user-token" },
     });
-    const response = await worker.fetch(request, {
-      ...env,
-      SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
-    });
+    const response = await worker.fetch(request, { ...env, NEPTUNE_DB: db });
     assert.equal(response.status, 200);
-    assert.match(deleteUrl, /user_id=eq\.test-user-id/);
-    assert.match(deleteUrl, /chat_id=eq\.chat_1/);
+    assert.match(deleteSql, /WHERE user_id = \? AND chat_id = \?/);
+    assert.deepEqual(deleteBindings, ["test-user-id", "chat_1"]);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -300,7 +306,7 @@ test("cloud chat sync rejects oversized and malformed chat payloads", async () =
   try {
     const response = await worker.fetch(request, {
       ...env,
-      SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
+      NEPTUNE_DB: mockD1(),
     });
     assert.equal(response.status, 400);
   } finally {
@@ -309,62 +315,79 @@ test("cloud chat sync rejects oversized and malformed chat payloads", async () =
 });
 
 
-test("Neptune AI account deletion includes cloud chats but remains scoped to the verified user", () => {
-  assert.match(workerSource, /\["neptune_chats", `user_id=eq\.\$\{userId\}`\]/);
-  assert.match(workerSource, /Never delete auth\.users or public\.profiles/);
+test("Neptune AI account deletion removes D1-owned AI data and preserves shared Supabase identity", () => {
+  assert.match(workerSource, /DELETE FROM neptune_chats WHERE user_id = \?/);
+  assert.match(workerSource, /DELETE FROM neptune_voice_usage WHERE user_id = \?/);
+  assert.match(workerSource, /DELETE FROM neptune_profiles WHERE id = \?/);
+  assert.match(workerSource, /Shared Supabase Auth and all Wallet-owned tables are intentionally untouched/);
 });
 
 
-test("private memory API returns only the verified user's Neptune profile data", async () => {
-  let requestedUrl = "";
+test("private memory API returns only the verified user's Neptune profile data from D1", async () => {
+  let requestedSql = "";
+  let requestedBindings = [];
+  const db = mockD1({
+    first(sql, values) {
+      requestedSql = sql;
+      requestedBindings = values;
+      return { id: "test-user-id", custom_memory: JSON.stringify({ version: 1, memories: ["private fact"], enabled: true, instructions: "" }) };
+    },
+  });
   globalThis.fetch = async (url) => {
-    const value = String(url);
-    if (value.includes("/auth/v1/user")) return authResponse();
-    if (value.includes("/rest/v1/neptune_profiles")) {
-      requestedUrl = value;
-      return json([{ id: "test-user-id", custom_memory: JSON.stringify({ version: 1, memories: ["private fact"], enabled: true, instructions: "" }) }]);
-    }
-    throw new Error("Unexpected request: " + value);
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    throw new Error("Unexpected request: " + String(url));
   };
   try {
     const response = await worker.fetch(new Request("https://neptune.test/api/memory", {
       headers: { Authorization: "Bearer test-user-token" },
-    }), { ...env, SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key" });
+    }), { ...env, NEPTUNE_DB: db });
     const body = await response.json();
     assert.equal(response.status, 200);
-    assert.match(requestedUrl, /id=eq\.test-user-id/);
+    assert.match(requestedSql, /WHERE id = \?/);
+    assert.deepEqual(requestedBindings, ["test-user-id"]);
     assert.deepEqual(body.memories, ["private fact"]);
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
-test("private memory writes are bound to the verified user and enforce limits", async () => {
-  let patchUrl = "";
-  let saved = null;
-  globalThis.fetch = async (url, options = {}) => {
-    const value = String(url);
-    if (value.includes("/auth/v1/user")) return authResponse();
-    if (value.includes("/rest/v1/neptune_profiles")) {
-      if (options.method === "PATCH") {
-        patchUrl = value;
-        saved = JSON.parse(options.body);
-        return new Response(null, { status: 204 });
+test("private memory writes are bound to the verified user and enforce limits in D1", async () => {
+  let updateSql = "";
+  let updateBindings = [];
+  const db = mockD1({
+    first(sql) {
+      if (sql.includes("SELECT id, email")) return { id: "test-user-id", custom_memory: null, credits: 15 };
+      return null;
+    },
+  });
+  const originalPrepare = db.prepare;
+  db.prepare = (sql) => {
+    const statement = originalPrepare(sql);
+    const originalBind = statement.bind;
+    statement.bind = (...values) => {
+      if (sql.includes("UPDATE neptune_profiles SET custom_memory")) {
+        updateSql = sql;
+        updateBindings = values;
       }
-      return json([{ id: "test-user-id", custom_memory: null }]);
-    }
-    throw new Error("Unexpected request: " + value);
+      return originalBind(...values);
+    };
+    return statement;
+  };
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    throw new Error("Unexpected request: " + String(url));
   };
   try {
     const response = await worker.fetch(new Request("https://neptune.test/api/memory", {
       method: "PUT",
       headers: { Authorization: "Bearer test-user-token", "Content-Type": "application/json" },
       body: JSON.stringify({ memories: [" I like coding ", "i LIKE CODING"], enabled: false, instructions: "Be concise" }),
-    }), { ...env, SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key" });
+    }), { ...env, NEPTUNE_DB: db });
     const body = await response.json();
-    const stored = JSON.parse(saved.custom_memory);
+    const stored = JSON.parse(updateBindings[0]);
     assert.equal(response.status, 200);
-    assert.match(patchUrl, /id=eq\.test-user-id/);
+    assert.match(updateSql, /WHERE id = \?/);
+    assert.equal(updateBindings[1], "test-user-id");
     assert.deepEqual(stored.memories, ["I like coding"]);
     assert.equal(stored.enabled, false);
     assert.equal(stored.instructions, "Be concise");

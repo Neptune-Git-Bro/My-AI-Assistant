@@ -982,6 +982,9 @@ async function deleteUserGeneratedMedia(env, userId) {
           row.name.split("/").some((part) => !part || part === "." || part === "..")) {
         throw new Error("Private media listing returned an unsafe object path.");
       }
+      // Storage list responses can include virtual folder entries; only delete
+      // actual object rows, not those folder placeholders.
+      if (row.id == null) continue;
       objects.push(prefix + row.name);
       if (objects.length > 10000) throw new Error("Too many private media objects to safely delete in one request.");
     }

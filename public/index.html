@@ -2070,6 +2070,13 @@
     <svg class="splash-emblem" viewBox="0 0 36 36" role="presentation" aria-hidden="true"><use href="#logo"></use></svg>
   </div>
 </div>
+<script>
+  // Independent failsafe: the intro must never trap the app if the main boot script errors.
+  window.setTimeout(function () {
+    var splash = document.getElementById("splash");
+    if (splash) splash.classList.add("gone");
+  }, 4200);
+</script>
 
 <!-- ============================= AUTH ============================= -->
 <div class="overlay" id="authScreen">

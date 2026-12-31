@@ -37,6 +37,7 @@ const mockD1 = ({ first = null, all = { results: [] }, batch = null } = {}) => (
 
 const env = {
   SUPABASE_URL: "https://taxccodqdwzjcahqxeul.supabase.co",
+  SUPABASE_SERVICE_ROLE_KEY: "dummy",
   GEMINI_API_KEY: "test-gemini-key",
   OPENAI_API_KEY: "test-openai-key",
 };

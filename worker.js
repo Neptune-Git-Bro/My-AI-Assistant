@@ -14,7 +14,7 @@ const CONFIG = {
   COSTS: { image: 1, gif: 2, music: 2, video: 6 }, // credits per generation
   GEMINI_MODEL: "gemini-3.5-flash-lite", // everyday chat, reads images, PDFs and audio
   GEMINI_THINK_MODEL: "gemini-3.8-flash", // used when "Think harder" is on
-  GEMINI_IMAGE_MODEL: "gemini-2.5-flash-image", // image generation with Gemini
+  GEMINI_IMAGE_MODEL: "gemini-nano-banana-2.1", // image generation with Gemini
   GEMINI_TTS_MODEL: "gemini-3.8-flash-tts", // natural voice replies
   TTS_VOICE: "Achird", // default voice; request can select any supported prebuilt voice
   VOICE_LIMIT_FREE: 25, // Gemini voice requests per day, free accounts
@@ -503,7 +503,7 @@ async function handleGenerate(request, env) {
     try {
       const generated = await callGemini(env, CONFIG.GEMINI_IMAGE_MODEL, {
         contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "1:1" } },
+        generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" } },
       });
       if (!generated.ok) throw new Error(generated.error || "Gemini image generation failed.");
       const imagePart = candidateParts(generated.data).find((part) => part && part.inlineData && typeof part.inlineData.data === "string");

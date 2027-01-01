@@ -181,6 +181,8 @@ async function handlePoints(request, env) {
   ).bind(user.id).all();
   return jsonResponse({
     points: current ? current.available_points : (profile.credits + (profile.bonus_points || 0)),
+    weeklyPoints: current ? current.credits : profile.credits,
+    bonusPoints: current ? current.bonus_points : (profile.bonus_points || 0),
     weeklyAllowance: CONFIG.WEEKLY_CREDITS,
     resetAt: current?.credits_reset_at || profile.credits_reset_at,
     history: (rows.results || []).map((row) => ({

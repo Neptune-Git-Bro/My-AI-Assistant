@@ -164,8 +164,8 @@ test("video generation remains clearly unavailable without charging credits", as
     body: JSON.stringify({ mode: "video", prompt: "a blue planet" }),
   }), env);
   const body = await response.json();
-  assert.equal(response.status, 503);
-  assert.equal(body.mediaUnavailable, true);
+  assert.equal(response.status, 410);
+  assert.equal(body.code, "MEDIA_GENERATION_DISABLED");
 });
 test("oversized voice payloads are rejected before parsing", async () => {
   const request = new Request("https://neptune.test/api/tts", {
@@ -416,87 +416,22 @@ test("private memory API rejects unauthenticated access", async () => {
 });
 
 
-test("image generation spends one D1 credit only after a successful private upload", async () => {
-  const calls = [];
-  const db = mockD1({
-    first(sql) {
-      if (sql.includes("SELECT id, email")) return { id: "test-user-id", credits: 15, custom_memory: null };
-      if (sql.includes("SELECT credits")) return { credits: 15 };
-      if (sql.includes("RETURNING credits")) return { credits: 14 };
-      return null;
-    },
-  });
-  globalThis.fetch = async (url, options = {}) => {
-    const value = String(url);
-    calls.push({ url: value, method: options.method || "GET" });
-    if (value.includes("/auth/v1/user")) return authResponse();
-    if (value.includes("generativelanguage.googleapis.com")) {
-      const requestBody = JSON.parse(options.body);
-      assert.match(value, /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-nano-banana-2\.1:generateContent/);
-      assert.deepEqual(requestBody.generationConfig.responseModalities, ["TEXT", "IMAGE"]);
-      assert.deepEqual(requestBody.generationConfig.imageConfig, { aspectRatio: "1:1", imageSize: "1K" });
-      return json({ candidates: [{ content: { parts: [
-        { text: "Created your image." },
-        { inlineData: { mimeType: "image/png", data: "iVBORw0KGgo=" } },
-      ] } }] });
-    }
-    if (value.includes("/storage/v1/object/neptune-generated-media/")) {
-      assert.equal(options.method, "POST");
-      assert.equal(options.headers["Content-Type"], "image/png");
-      return json({ Key: "test-user-id/image.png" });
-    }
-    if (value.includes("/storage/v1/object/sign/neptune-generated-media/")) {
-      assert.equal(options.method, "POST");
-      return json({ signedURL: "/object/sign/neptune-generated-media/test-user-id/image.png?token=test" });
-    }
-    throw new Error("Unexpected request: " + value);
-  };
+test("media generation is disabled without spending credits or calling providers", async () => {
+  let providerCalls = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { providerCalls += 1; throw new Error("Provider must not be called."); };
   try {
-    const request = new Request("https://neptune.test/api/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer test-user-token" },
-      body: JSON.stringify({ mode: "image", prompt: "a blue planet" }),
-    });
-    const response = await worker.fetch(request, { ...env, SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key", NEPTUNE_DB: db });
-    const body = await response.json();
-    assert.equal(response.status, 200);
-    assert.equal(body.type, "image");
-    assert.equal(body.credits, 14);
-    assert.match(body.mediaPath, /^test-user-id\//);
-    assert.match(body.mediaUrl, /storage\/v1\/object\/sign/);
-    assert.equal(calls.some((call) => call.url.includes("/rest/v1/rpc/")), false);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("image generation does not call Gemini when the D1 account has no credits", async () => {
-  let imageCalls = 0;
-  const db = mockD1({
-    first(sql) {
-      if (sql.includes("SELECT id, email")) return { id: "test-user-id", credits: 0, custom_memory: null };
-      if (sql.includes("SELECT credits")) return { credits: 0 };
-      if (sql.includes("RETURNING credits")) return null;
-      return null;
-    },
-  });
-  globalThis.fetch = async (url) => {
-    const value = String(url);
-    if (value.includes("/auth/v1/user")) return authResponse();
-    if (value.includes("generativelanguage.googleapis.com")) imageCalls += 1;
-    throw new Error("Unexpected request: " + value);
-  };
-  try {
-    const request = new Request("https://neptune.test/api/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer test-user-token" },
-      body: JSON.stringify({ mode: "image", prompt: "a blue planet" }),
-    });
-    const response = await worker.fetch(request, { ...env, SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key", NEPTUNE_DB: db });
-    const body = await response.json();
-    assert.equal(response.status, 402);
-    assert.equal(body.credits, 0);
-    assert.equal(imageCalls, 0);
+    for (const mode of ["image", "video", "music", "gif"]) {
+      const response = await worker.fetch(new Request("https://neptune.test/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer test-user-token" },
+        body: JSON.stringify({ mode, prompt: "test media request" }),
+      }), env);
+      const body = await response.json();
+      assert.equal(response.status, 410);
+      assert.equal(body.code, "MEDIA_GENERATION_DISABLED");
+    }
+    assert.equal(providerCalls, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -1034,15 +969,3 @@ test("Neptune image generation has Workers Logs observability enabled", () => {
   assert.equal(config.observability.logs.head_sampling_rate, 1);
 });
 
-test("image generation diagnostics identify provider, parsing, and storage stages without logging prompts", () => {
-  const imageHandlerStart = workerSource.indexOf('const diagnosticId = crypto.randomUUID();');
-  const imageHandlerEnd = workerSource.indexOf('// ---- Gemini helpers', imageHandlerStart);
-  const imageHandler = workerSource.slice(imageHandlerStart, imageHandlerEnd);
-  assert.ok(imageHandlerStart >= 0);
-  assert.match(imageHandler, /stage: imageStage/);
-  assert.match(imageHandler, /imageStage = "storage_upload"/);
-  assert.match(imageHandler, /stage: "complete"/);
-  assert.match(imageHandler, /finishReason:/);
-  assert.doesNotMatch(imageHandler, /console\.(?:log|error)\([^\n]*prompt/);
-  assert.match(imageHandler, /refundCredits\(env, user\.id, cost\)/);
-});

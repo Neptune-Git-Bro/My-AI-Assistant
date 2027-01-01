@@ -296,23 +296,24 @@ test("guest chats are memory-only and guests are not shown account credits or hi
 });
 
 test("guest status explains temporary chat and saving requires sign-in", () => {
-  assert.match(html, /Guest access\. Chats are temporary and are not saved\. Sign in to save chat history and create images\./);
+  assert.match(html, /Guest access\. Chats are temporary and are not saved\. Sign in to save chat history\./);
   assert.match(html, /pill\.setAttribute\("aria-label", accessLabel\)/);
   assert.match(html, /pill\.title = accessLabel/);
   assert.match(html, /: "Temporary chat"/);
   assert.match(html, /Guest access · Temporary chats/);
 });
 
-test("unavailable media actions are not advertised on the home screen", () => {
+test("media generation is removed and code workspace is advertised", () => {
   const start = html.indexOf("function homeHtml()");
   const end = html.indexOf("function suggest(", start);
   assert.ok(start >= 0 && end > start);
   const home = html.slice(start, end);
-  assert.doesNotMatch(home, /Create videos|Create music|Create GIFs/i);
-  assert.match(html, /data-action="create" data-mode="image"/);
-  assert.match(html, /Create videos<\/b><small>Media provider setup required<\/small>/);
-  assert.match(html, /Create music<\/b><small>Media provider setup required<\/small>/);
-  assert.match(html, /Create GIFs<\/b><small>Media provider setup required<\/small>/);
+  assert.match(home, /Code with Neptune/);
+  assert.doesNotMatch(home, /Create an image|Create videos|Create music|Create GIFs/i);
+  assert.doesNotMatch(html, /data-action="create" data-mode="image"/);
+  assert.match(html, /data-kind="code"/);
+  assert.match(html, /specialistMode = "developer"/);
+  assert.match(html, /agentMode = true/);
 });
 
 test("web search and attachment controls are connected to chat request handling", () => {
@@ -403,7 +404,7 @@ test("home screen does not advertise unavailable music, video or GIF generation"
   assert.ok(start >= 0 && end > start);
   const home = html.slice(start, end);
   assert.match(home, /Start a voice chat/);
-  assert.match(home, /Create an image/);
+  assert.match(home, /Code with Neptune/);
   assert.match(home, /Write or edit/);
   assert.doesNotMatch(home, /Compose a track|Create a video|animated GIF|Setup required|Media provider setup required/i);
 });
@@ -538,7 +539,7 @@ test("home screen offers four useful working entry points with descriptions", ()
   const start = html.indexOf("function homeHtml()");
   const end = html.indexOf("function messageHtml", start);
   const home = html.slice(start, end);
-  for (const label of ["Start a conversation", "Start a voice chat", "Create an image", "Write or edit"]) {
+  for (const label of ["Start a conversation", "Start a voice chat", "Code with Neptune", "Write or edit"]) {
     assert.ok(home.includes(label), "missing home action: " + label);
   }
   assert.match(home, /data-action="suggest"/);

@@ -11,10 +11,9 @@ const CONFIG = {
   START_CREDITS: 15, // free allowance at account creation
   WEEKLY_CREDITS: 15, // reset to this balance every seven days
   WEEKLY_RESET_DAYS: 7,
-  COSTS: { image: 1, gif: 2, music: 2, video: 6 }, // credits per generation
+  COSTS: {}, // media generation is disabled
   GEMINI_MODEL: "gemini-3.5-flash-lite", // everyday chat, reads images, PDFs and audio
   GEMINI_THINK_MODEL: "gemini-3.8-flash", // used when "Think harder" is on
-  GEMINI_IMAGE_MODEL: "gemini-nano-banana-2.1", // image generation with Gemini
   GEMINI_TTS_MODEL: "gemini-3.8-flash-tts", // natural voice replies
   TTS_VOICE: "Achird", // default voice; request can select any supported prebuilt voice
   VOICE_LIMIT_FREE: 25, // Gemini voice requests per day, free accounts
@@ -501,111 +500,10 @@ async function handleGenerate(request, env) {
       }
     }
 
-    const cost = CONFIG.COSTS[mode];
-    if (!cost) return jsonResponse({ error: "Unknown mode." }, 400);
-    if (mode !== "image") {
-      return jsonResponse({
-        error: "This media tool requires additional service setup. No credits were charged.",
-        mediaUnavailable: true,
-      }, 503);
-    }
-    if (body.attachments && body.attachments.length) {
-      return jsonResponse({ error: "Remove chat attachments before creating an image." }, 400);
-    }
-    const user = await getUser(request, env);
-    if (!user) return jsonResponse({ error: "Sign in to use credits for image creation." }, 401);
-    if (!env.SUPABASE_SERVICE_ROLE_KEY) return jsonResponse({ error: "Credit billing is not configured. No credits were charged." }, 503);
-    if (!env.GEMINI_API_KEY) return jsonResponse({ error: "Image generation is not configured yet. No credits were charged." }, 503);
-    const profile = await ensureProfile(env, user);
-    if (!profile) return jsonResponse({ error: "Your credit account could not be loaded." }, 500);
-    await refreshWeeklyCredits(env, user.id);
-    const spentValue = await spendCredits(env, user.id, cost);
-    if (spentValue === null || spentValue === undefined) {
-      const latest = await ensureProfile(env, user);
-      return jsonResponse({ error: "You do not have enough credits for this image.", credits: latest ? latest.credits : 0 }, 402);
-    }
-    const spent = { value: spentValue };
-    let uploadedPath = null;
-    let imageStage = "provider_request";
-    const diagnosticId = crypto.randomUUID();
-    try {
-      console.log("Neptune image diagnostic", { diagnosticId, stage: imageStage, model: CONFIG.GEMINI_IMAGE_MODEL, apiVersion: "v1beta" });
-      const generated = await callGemini(env, CONFIG.GEMINI_IMAGE_MODEL, {
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" } },
-      });
-      if (!generated.ok) {
-        imageStage = "provider_response_error";
-        throw new Error("Gemini provider request failed (" + (generated.status || "unknown") + "): " + (generated.error || "No provider error message."));
-      }
-      imageStage = "provider_response_parse";
-      const candidate = generated.data && generated.data.candidates && generated.data.candidates[0];
-      const parts = candidateParts(generated.data);
-      const imagePart = parts.find((part) => {
-        const inline = part && (part.inlineData || part.inline_data);
-        return inline && typeof inline.data === "string";
-      });
-      console.log("Neptune image diagnostic", {
-        diagnosticId,
-        stage: imageStage,
-        finishReason: candidate && candidate.finishReason || null,
-        candidateCount: Array.isArray(generated.data && generated.data.candidates) ? generated.data.candidates.length : 0,
-        partCount: parts.length,
-        imageReturned: !!imagePart,
-        textReturned: parts.some((part) => typeof part.text === "string"),
-        promptFeedbackPresent: !!(generated.data && generated.data.promptFeedback),
-      });
-      if (!imagePart) {
-        const reason = candidate && candidate.finishReason || "not_provided";
-        throw new Error("Gemini response contained no image part (finishReason: " + reason + ").");
-      }
-      const inline = imagePart.inlineData || imagePart.inline_data;
-      const mime = inline.mimeType || inline.mime_type || "image/png";
-      if (!["image/png", "image/jpeg"].includes(mime)) throw new Error("The image provider returned an unsupported image format.");
-      imageStage = "image_decode";
-      const binary = atob(inline.data);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error("The generated image is too large to save.");
-      const extension = mime === "image/jpeg" ? "jpg" : "png";
-      uploadedPath = user.id + "/" + crypto.randomUUID() + "." + extension;
-      imageStage = "storage_upload";
-      console.log("Neptune image diagnostic", { diagnosticId, stage: imageStage, mime, byteLength: bytes.length });
-      const upload = await fetch(`${supabaseBase(env)}/storage/v1/object/neptune-generated-media/${uploadedPath.split("/").map(encodeURIComponent).join("/")}`, {
-        method: "POST",
-        headers: serviceHeaders(env, { "Content-Type": mime, "x-upsert": "false" }),
-        body: bytes,
-      });
-      if (!upload.ok) {
-        const storageError = await upload.text().catch(() => "");
-        throw new Error("Image storage upload failed (" + upload.status + "): " + storageError.slice(0, 500));
-      }
-      imageStage = "storage_signed_url";
-      const mediaUrl = await createMediaSignedUrl(env, uploadedPath);
-      console.log("Neptune image diagnostic", { diagnosticId, stage: "complete" });
-      return jsonResponse({
-        type: "image",
-        text: extractText(generated.data) || "Your image is ready.",
-        mediaType: "image",
-        mediaUrl,
-        mediaPath: uploadedPath,
-        credits: spent.value,
-      });
-    } catch (error) {
-      if (uploadedPath) {
-        await fetch(`${supabaseBase(env)}/storage/v1/object/neptune-generated-media/${uploadedPath.split("/").map(encodeURIComponent).join("/")}`, {
-          method: "DELETE", headers: serviceHeaders(env),
-        }).catch(() => {});
-      }
-      await refundCredits(env, user.id, cost);
-      console.error("Neptune image generation failed", {
-        diagnosticId,
-        stage: imageStage,
-        model: CONFIG.GEMINI_IMAGE_MODEL,
-        message: error && error.message ? String(error.message).slice(0, 700) : String(error).slice(0, 700),
-      });
-      return jsonResponse({error:"Neptune could not create that image. Your credit has been refunded. Please try again later."},502);
-    }
+    return jsonResponse({
+      error: "Neptune is now focused on chat, coding and connected tools. Media generation is disabled.",
+      code: "MEDIA_GENERATION_DISABLED",
+    }, 410);
   } catch (err) {
     return jsonResponse({ error: err.message || "Unexpected server error." }, 500);
   }

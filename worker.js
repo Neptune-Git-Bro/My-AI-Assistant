@@ -432,13 +432,20 @@ async function gateGuestChat(request, env) {
         resetAt: new Date((row.window_started_at + 604800) * 1000).toISOString(),
       }, 429);
     }
-    return null;
+    return { guestKey, windowStartedAt: row.window_started_at };
   } catch (err) {
     console.error("Neptune D1 guest quota failed:", err);
     return jsonResponse({ error: "Guest usage protection is temporarily unavailable. Please try again." }, 503);
   }
 }
 
+
+async function refundGuestUsage(env, guestKey, windowStartedAt) {
+  if (!guestKey || !Number.isFinite(windowStartedAt)) return;
+  await env.NEPTUNE_DB.prepare(
+    "UPDATE neptune_guest_usage SET request_count = max(request_count - 1, 0), updated_at = datetime('now') WHERE guest_key = ? AND window_started_at = ? AND request_count > 0"
+  ).bind(guestKey, windowStartedAt).run();
+}
 
 async function handleGenerate(request, env) {
   const parsedBody = await readJsonBounded(request, MAX_GENERATE_BODY_BYTES);
@@ -457,19 +464,28 @@ async function handleGenerate(request, env) {
 
     if (mode === "chat") {
       const guestGate = await gateGuestChat(request, env);
-      if (guestGate) return guestGate;
-      return handleChat(env, {
-        prompt,
-        history,
-        attachments: body.attachments === undefined ? [] : body.attachments,
-        search: !!body.search,
-        think: !!body.think,
-        voice: !!body.voice,
-        systemPrompt: typeof body.systemPrompt === "string" ? body.systemPrompt.trim().slice(0, 2000) : "",
-        assistantMode: ["automatic","quick","balanced","deep"].includes(body.assistantMode)?body.assistantMode:"automatic",
-        specialist: ["general","scholar","developer","researcher","creator","analyst","business"].includes(body.specialist)?body.specialist:"general",
-        agentMode: body.agentMode===true,
-      });
+      if (guestGate instanceof Response) return guestGate;
+      try {
+        const response = await handleChat(env, {
+          prompt,
+          history,
+          attachments: body.attachments === undefined ? [] : body.attachments,
+          search: !!body.search,
+          think: !!body.think,
+          voice: !!body.voice,
+          systemPrompt: typeof body.systemPrompt === "string" ? body.systemPrompt.trim().slice(0, 2000) : "",
+          assistantMode: ["automatic","quick","balanced","deep"].includes(body.assistantMode)?body.assistantMode:"automatic",
+          specialist: ["general","scholar","developer","researcher","creator","analyst","business"].includes(body.specialist)?body.specialist:"general",
+          agentMode: body.agentMode===true,
+        });
+        if (guestGate && response.status >= 500) {
+          await refundGuestUsage(env, guestGate.guestKey, guestGate.windowStartedAt);
+        }
+        return response;
+      } catch (error) {
+        if (guestGate) await refundGuestUsage(env, guestGate.guestKey, guestGate.windowStartedAt);
+        throw error;
+      }
     }
 
     const cost = CONFIG.COSTS[mode];

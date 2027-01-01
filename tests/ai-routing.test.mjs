@@ -5,6 +5,7 @@ import worker from "../worker.js";
 
 const originalFetch = globalThis.fetch;
 const workerSource = readFileSync(new URL("../worker.js", import.meta.url), "utf8");
+const pointsMigration = readFileSync(new URL("../migrations/d1/0002_points_plugins_rewards.sql", import.meta.url), "utf8");
 const json = (value, status = 200) => new Response(JSON.stringify(value), {
   status,
   headers: { "Content-Type": "application/json" },
@@ -998,7 +999,7 @@ test("plugin token secrets are required and never returned by the plugin catalog
 
 
 test("earned bonus points are kept separate from the weekly allowance", () => {
-  assert.match(workerSource, /bonus_points INTEGER NOT NULL DEFAULT 0/);
+  assert.match(pointsMigration, /bonus_points INTEGER NOT NULL DEFAULT 0/);
   assert.match(workerSource, /bonus_points = max\(bonus_points - \?, 0\)/);
   assert.match(workerSource, /credits = credits - max\(\? - bonus_points, 0\)/);
   assert.match(workerSource, /bonus_points = bonus_points \+ \?/);

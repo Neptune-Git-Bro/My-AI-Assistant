@@ -3507,23 +3507,94 @@
     cloudChatSyncTimer = setTimeout(() => { cloudChatSyncTimer = null; syncCloudChats(); }, 900);
   }
 
-  async function syncCloudChats() {
-    if (!session || !session.user || session.user.id !== activeStorageUserId || cloudChatsReadyForUser !== activeStorageUserId) return;
-    if (cloudChatSyncInFlight) { cloudChatSyncPending = true; return; }
-    cloudChatSyncInFlight = true;
-    const snapshot = chats.slice(0, 100).map((chat) => ({
+  let cloudChatSyncSizeWarningShown = false;
+
+  function makeCloudChatSnapshot(chat) {
+    const messages = (Array.isArray(chat.messages) ? chat.messages : []).slice(-200).map((message) => {
+      if (!message || !["user", "assistant"].includes(message.role)) return null;
+      const item = { role: message.role };
+      if (typeof message.text === "string") item.text = message.text.slice(0, 50000);
+      if (message.isError === true) item.isError = true;
+      if (message.role === "user") {
+        if (["chat", "image", "music", "video", "gif"].includes(message.mode)) item.mode = message.mode;
+        if (["automatic", "quick", "balanced", "deep"].includes(message.assistantMode)) item.assistantMode = message.assistantMode;
+        if (["general", "scholar", "developer", "researcher", "creator", "analyst", "business"].includes(message.specialist)) item.specialist = message.specialist;
+        if (typeof message.agentMode === "boolean") item.agentMode = message.agentMode;
+        if (typeof message.search === "boolean") item.search = message.search;
+        if (typeof message.think === "boolean") item.think = message.think;
+        if (typeof message.systemPrompt === "string") item.systemPrompt = message.systemPrompt.slice(0, 2000);
+      }
+      if (Array.isArray(message.attachments)) {
+        item.attachments = message.attachments.slice(0, 10).map((attachment) => ({
+          name: typeof attachment?.name === "string" ? attachment.name.slice(0, 200) : "Attachment",
+          kind: typeof attachment?.kind === "string" ? attachment.kind.slice(0, 30) : "file",
+        }));
+      }
+      if (typeof message.mediaType === "string") item.mediaType = message.mediaType.slice(0, 30);
+      if (typeof message.mediaPath === "string") item.mediaPath = message.mediaPath.slice(0, 500);
+      else if (typeof message.mediaUrl === "string" && (message.mediaUrl.startsWith("https://") || message.mediaUrl.startsWith("http://"))) item.mediaUrl = message.mediaUrl.slice(0, 2000);
+      if (Array.isArray(message.sources)) item.sources = message.sources.slice(0, 10).map((source) => ({
+        title: typeof source?.title === "string" ? source.title.slice(0, 300) : "",
+        uri: typeof source?.uri === "string" && (source.uri.startsWith("https://") || source.uri.startsWith("http://")) ? source.uri.slice(0, 2000) : "",
+      })).filter((source) => source.uri);
+      if (typeof message.notice === "string") item.notice = message.notice.slice(0, 1000);
+      return item;
+    }).filter(Boolean);
+    const messageBytes = new TextEncoder().encode(JSON.stringify(messages)).byteLength;
+    if (messageBytes > 480 * 1024) return null;
+    return {
       id: chat.id,
       title: chat.title,
       workspaceId: chat.workspaceId,
       updatedAt: chat.updatedAt || new Date().toISOString(),
-      messages: chat.messages || [],
-    }));
+      messages,
+      truncated: Array.isArray(chat.messages) && chat.messages.length > messages.length,
+    };
+  }
+
+  async function syncCloudChats() {
+    if (!session || !session.user || session.user.id !== activeStorageUserId || cloudChatsReadyForUser !== activeStorageUserId) return;
+    if (cloudChatSyncInFlight) { cloudChatSyncPending = true; return; }
+    cloudChatSyncInFlight = true;
+    const snapshot = [];
+    let omitted = 0;
+    let truncated = false;
+    for (const chat of chats.slice(0, 100)) {
+      const item = makeCloudChatSnapshot(chat);
+      if (!item) { omitted++; continue; }
+      if (item.truncated) truncated = true;
+      delete item.truncated;
+      snapshot.push(item);
+    }
+    const batches = [];
+    let batch = [];
+    let batchBytes = 32;
+    const maxBatchBytes = 1536 * 1024;
+    for (const item of snapshot) {
+      const itemBytes = new TextEncoder().encode(JSON.stringify(item)).byteLength + 1;
+      if (batch.length && batchBytes + itemBytes > maxBatchBytes) {
+        batches.push(batch);
+        batch = [];
+        batchBytes = 32;
+      }
+      batch.push(item);
+      batchBytes += itemBytes;
+    }
+    if (batch.length) batches.push(batch);
     try {
-      const response = await api("/api/chats", {
-        method: "POST",
-        body: JSON.stringify({ chats: snapshot }),
-      });
-      if (!response.ok) throw new Error("Cloud chat save failed");
+      for (const chunk of batches) {
+        const response = await api("/api/chats", {
+          method: "POST",
+          body: JSON.stringify({ chats: chunk }),
+        });
+        if (!response.ok) throw new Error("Cloud chat save failed");
+      }
+      if ((omitted || truncated) && !cloudChatSyncSizeWarningShown) {
+        cloudChatSyncSizeWarningShown = true;
+        toast(omitted
+          ? "One very large chat could not be synced. Its full copy remains on this device."
+          : "Only the latest 200 messages in long chats are synced. Your full copies remain on this device.", "error");
+      }
     } catch (error) {
       if (!cloudChatSyncWarningShown) {
         cloudChatSyncWarningShown = true;

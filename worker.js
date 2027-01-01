@@ -45,6 +45,7 @@ export default {
     if (path === "/api/plugins/github/connect" && request.method === "POST") return handleGitHubConnect(request, env);
     if (path === "/api/plugins/github/callback" && request.method === "GET") return handleGitHubCallback(request, env);
     if (path === "/api/plugins/github/repos" && request.method === "GET") return handleGitHubRepos(request, env);
+    if (path === "/api/plugins/github/resource" && request.method === "GET") return handleGitHubResource(request, env);
     if (path === "/api/plugins/github/disconnect" && request.method === "POST") return handleGitHubDisconnect(request, env);
     if (path === "/api/chats" && ["GET", "POST", "DELETE"].includes(request.method)) return handleChats(request, env);
     if (path === "/api/memory" && ["GET", "PUT"].includes(request.method)) return handleMemory(request, env);
@@ -330,6 +331,93 @@ async function handleGitHubRepos(request, env) {
   } catch (error) {
     console.error("Neptune GitHub repository request failed:", error);
     return jsonResponse({ error: "GitHub connection could not be used. Reconnect GitHub and try again." }, 502);
+  }
+}
+
+async function handleGitHubResource(request, env) {
+  const user = await getUser(request, env);
+  if (!user) return jsonResponse({ error: "Sign in to browse GitHub repositories." }, 401);
+  const url = new URL(request.url);
+  const kind = url.searchParams.get("kind") || "";
+  const repo = url.searchParams.get("repo") || "";
+  const path = url.searchParams.get("path") || "";
+  const ref = url.searchParams.get("ref") || "";
+  const query = url.searchParams.get("q") || "";
+  if (!/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repo) || repo.includes("..")) {
+    return jsonResponse({ error: "Choose a valid repository." }, 400);
+  }
+  if (!["repo", "contents", "branches", "commits", "issues", "pulls", "search"].includes(kind)) {
+    return jsonResponse({ error: "Choose a supported repository resource." }, 400);
+  }
+  if (kind === "contents" && (path.length > 500 || path.split("/").some((part) => part === "." || part === ".." || /[\\u0000-\\u001f]/.test(part)))) {
+    return jsonResponse({ error: "That repository path is not valid." }, 400);
+  }
+  if (ref.length > 200 || /[\\u0000-\\u001f]/.test(ref)) return jsonResponse({ error: "That Git reference is not valid." }, 400);
+  if (kind === "search" && (!query.trim() || query.length > 160)) return jsonResponse({ error: "Enter a short code search query." }, 400);
+  const connection = await env.NEPTUNE_DB.prepare(
+    "SELECT encrypted_access_token FROM neptune_plugin_connections WHERE user_id = ? AND provider = 'github'"
+  ).bind(user.id).first();
+  if (!connection) return jsonResponse({ error: "Connect GitHub before browsing repositories." }, 404);
+  try {
+    const token = await decryptPluginToken(env, connection.encrypted_access_token);
+    const [owner, name] = repo.split("/");
+    const base = "https://api.github.com";
+    let endpoint = "";
+    if (kind === "repo") endpoint = base + "/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name);
+    if (kind === "contents") {
+      const encodedPath = path ? "/" + path.split("/").map(encodeURIComponent).join("/") : "";
+      endpoint = base + "/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name) + "/contents" + encodedPath;
+    }
+    if (kind === "branches") endpoint = base + "/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name) + "/branches?per_page=100";
+    if (kind === "commits") endpoint = base + "/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name) + "/commits?per_page=20";
+    if (kind === "issues") endpoint = base + "/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name) + "/issues?per_page=20&state=open";
+    if (kind === "pulls") endpoint = base + "/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(name) + "/pulls?per_page=20&state=open";
+    if (kind === "search") {
+      const params = new URLSearchParams({ q: query.trim() + " repo:" + repo, per_page: "20" });
+      endpoint = base + "/search/code?" + params.toString();
+    }
+    if (kind === "contents" && ref) endpoint += (endpoint.includes("?") ? "&" : "?") + "ref=" + encodeURIComponent(ref);
+    const response = await fetch(endpoint, {
+      headers: {
+        Authorization: "Bearer " + token,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "Neptune-AI",
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const status = response.status === 404 ? 404 : response.status === 403 || response.status === 429 ? 429 : 502;
+      return jsonResponse({ error: status === 404 ? "That repository resource was not found or is not accessible." : status === 429 ? "GitHub is temporarily rate limiting requests. Try again shortly." : "GitHub could not load that repository resource." }, status);
+    }
+    if (kind === "contents" && Array.isArray(data)) {
+      return jsonResponse({ kind, items: data.slice(0, 200).map((item) => ({
+        name: item.name, path: item.path, type: item.type, size: item.size || 0,
+        sha: item.sha, url: item.html_url || null,
+      })) });
+    }
+    if (kind === "contents" && data && typeof data === "object" && data.type === "file") {
+      if (data.encoding !== "base64" || typeof data.content !== "string" || data.content.length > 400000) {
+        return jsonResponse({ error: "This file is too large or uses an unsupported encoding for in-app preview." }, 413);
+      }
+      const text = new TextDecoder("utf-8", { fatal: false }).decode(fromBase64(data.content.replace(/\\s/g, "")));
+      return jsonResponse({ kind, file: { name: data.name, path: data.path, sha: data.sha, size: data.size, text: text.slice(0, 100000), truncated: text.length > 100000, url: data.html_url || null } });
+    }
+    if (kind === "search") {
+      return jsonResponse({ kind, totalCount: data.total_count || 0, items: (data.items || []).slice(0, 20).map((item) => ({ name: item.name, path: item.path, url: item.html_url, repository: item.repository?.full_name })) });
+    }
+    if (kind === "repo") {
+      return jsonResponse({ kind, repository: { fullName: data.full_name, description: data.description || "", private: !!data.private, defaultBranch: data.default_branch, url: data.html_url, language: data.language || null, updatedAt: data.updated_at } });
+    }
+    const items = Array.isArray(data) ? data : [];
+    if (kind === "branches") return jsonResponse({ kind, items: items.slice(0, 100).map((item) => ({ name: item.name, sha: item.commit?.sha })) });
+    if (kind === "commits") return jsonResponse({ kind, items: items.slice(0, 20).map((item) => ({ sha: item.sha, message: item.commit?.message || "", author: item.commit?.author?.name || "", date: item.commit?.author?.date || "", url: item.html_url })) });
+    if (kind === "issues" || kind === "pulls") return jsonResponse({ kind, items: items.filter((item) => !item.pull_request || kind === "pulls").slice(0, 20).map((item) => ({ number: item.number, title: item.title, state: item.state, user: item.user?.login || "", updatedAt: item.updated_at, url: item.html_url })) });
+    return jsonResponse({ error: "GitHub returned an unsupported resource." }, 502);
+  } catch (error) {
+    console.error("Neptune GitHub resource request failed:", error);
+    return jsonResponse({ error: "GitHub could not load that resource. Reconnect and try again." }, 502);
   }
 }
 

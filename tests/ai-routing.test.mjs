@@ -973,6 +973,12 @@ test("Neptune image generation has Workers Logs observability enabled", () => {
 
 
 
+test("points API keeps weekly allowance and permanent bonus points visible separately", () => {
+  assert.match(workerSource, /weeklyPoints: current \? current\.credits : profile\.credits/);
+  assert.match(workerSource, /bonusPoints: current \? current\.bonus_points : \(profile\.bonus_points \|\| 0\)/);
+  assert.match(workerSource, /credits \+ bonus_points AS available_points/);
+});
+
 test("coding and high-compute requests use server-side point metering with refunds", () => {
   assert.match(workerSource, /function estimateRequestPoints\(body\)/);
   assert.match(workerSource, /const codeTask = body\.specialist === "developer"/);

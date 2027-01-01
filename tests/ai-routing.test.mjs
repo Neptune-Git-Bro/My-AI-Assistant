@@ -40,7 +40,7 @@ const env = {
   SUPABASE_SERVICE_ROLE_KEY: "dummy",
   GEMINI_API_KEY: "test-gemini-key",
   OPENAI_API_KEY: "test-openai-key",
-  NEPTUNE_DB: mockD1(),
+  NEPTUNE_DB: mockD1({ first(sql) { if (sql.includes("UPDATE neptune_profiles SET credits = credits -")) return { credits: 14 }; if (sql.includes("SELECT credits FROM neptune_profiles")) return { credits: 14 }; if (sql.includes("SELECT id, email")) return { id: "test-user-id", credits: 15, custom_memory: null }; return null; } }),
 };
 
 test("Gemini remains the primary provider when it succeeds", async () => {

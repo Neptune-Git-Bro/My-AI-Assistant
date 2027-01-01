@@ -40,6 +40,12 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204 });
 
     if (path === "/api/me" && request.method === "GET") return handleMe(request, env);
+    if (path === "/api/points" && request.method === "GET") return handlePoints(request, env);
+    if (path === "/api/plugins" && request.method === "GET") return handlePlugins(request, env);
+    if (path === "/api/plugins/github/connect" && request.method === "POST") return handleGitHubConnect(request, env);
+    if (path === "/api/plugins/github/callback" && request.method === "GET") return handleGitHubCallback(request, env);
+    if (path === "/api/plugins/github/repos" && request.method === "GET") return handleGitHubRepos(request, env);
+    if (path === "/api/plugins/github/disconnect" && request.method === "POST") return handleGitHubDisconnect(request, env);
     if (path === "/api/chats" && ["GET", "POST", "DELETE"].includes(request.method)) return handleChats(request, env);
     if (path === "/api/memory" && ["GET", "PUT"].includes(request.method)) return handleMemory(request, env);
     if (path === "/api/media-url" && request.method === "POST") return handleMediaUrl(request, env);
@@ -78,6 +84,7 @@ function publicConfig() {
     startCredits: CONFIG.START_CREDITS,
     weeklyCredits: CONFIG.WEEKLY_CREDITS,
     weeklyResetDays: CONFIG.WEEKLY_RESET_DAYS,
+    pricing: { codeBase: 1, deepThink: 1, agentWork: 1, webSearch: 1, attachments: 1, longTask: 1, maximum: 5 },
   };
 }
 
@@ -116,7 +123,7 @@ async function ensureProfile(env, user) {
      VALUES (?, ?, 'free', ?, datetime('now', '+7 days'))`
   ).bind(user.id, user.email || null, CONFIG.START_CREDITS).run();
   return env.NEPTUNE_DB.prepare(
-    "SELECT id, email, tier, credits, credits_reset_at, custom_memory, created_at, updated_at FROM neptune_profiles WHERE id = ?"
+    "SELECT id, email, tier, credits, bonus_points, credits_reset_at, custom_memory, created_at, updated_at FROM neptune_profiles WHERE id = ?"
   ).bind(user.id).first();
 }
 
@@ -127,28 +134,245 @@ async function refreshWeeklyCredits(env, userId) {
      WHERE id = ? AND datetime(credits_reset_at) <= datetime('now')`
   ).bind(CONFIG.WEEKLY_CREDITS, userId).run();
   return env.NEPTUNE_DB.prepare(
-    "SELECT credits FROM neptune_profiles WHERE id = ?"
+    "SELECT credits, bonus_points, credits + bonus_points AS available_points, credits_reset_at FROM neptune_profiles WHERE id = ?"
   ).bind(userId).first();
 }
 
 async function spendCredits(env, userId, amount) {
   const row = await env.NEPTUNE_DB.prepare(
-    "UPDATE neptune_profiles SET credits = credits - ?, updated_at = datetime('now') WHERE id = ? AND credits >= ? RETURNING credits"
-  ).bind(amount, userId, amount).first();
+    "UPDATE neptune_profiles SET bonus_points = max(bonus_points - ?, 0), credits = credits - max(? - bonus_points, 0), updated_at = datetime('now') WHERE id = ? AND credits + bonus_points >= ? RETURNING credits + bonus_points AS credits"
+  ).bind(amount, amount, userId, amount).first();
   return row ? row.credits : null;
 }
 
 async function refundCredits(env, userId, amount) {
   const row = await env.NEPTUNE_DB.prepare(
-    "UPDATE neptune_profiles SET credits = credits + ?, updated_at = datetime('now') WHERE id = ? RETURNING credits"
+    "UPDATE neptune_profiles SET bonus_points = bonus_points + ?, updated_at = datetime('now') WHERE id = ? RETURNING credits + bonus_points AS credits"
   ).bind(amount, userId).first();
   return row ? row.credits : null;
+}
+
+
+// Server-side metering. Plain chat remains free; coding and higher-compute
+// workflows consume points based on request features, never client-supplied cost.
+function estimateRequestPoints(body) {
+  const codeIntent = /\b(code|coding|programming|debug|refactor|function|component|api|endpoint|script|website|web app|frontend|backend|repository|github|sql|typescript|javascript|python|node|react|next\.js|html|css|deploy)\b/i.test(String(body.prompt || ""));
+  const codeTask = body.specialist === "developer" || codeIntent;
+  const advanced = body.agentMode === true || body.think === true ||
+    body.assistantMode === "deep" || body.search === true;
+  if (!codeTask && !advanced) return 0;
+  let points = codeTask ? 1 : 0;
+  if (body.think === true || body.assistantMode === "deep") points += 1;
+  if (body.agentMode === true) points += 1;
+  if (body.search === true) points += 1;
+  if (Array.isArray(body.attachments) && body.attachments.length) points += 1;
+  if (typeof body.prompt === "string" && body.prompt.length > 1800) points += 1;
+  return Math.min(5, points);
+}
+
+async function handlePoints(request, env) {
+  const user = await getUser(request, env);
+  if (!user) return jsonResponse({ error: "Sign in to view your points." }, 401);
+  const profile = await ensureProfile(env, user);
+  const current = await refreshWeeklyCredits(env, user.id);
+  const rows = await env.NEPTUNE_DB.prepare(
+    "SELECT delta, reason, metadata, created_at FROM neptune_points_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 30"
+  ).bind(user.id).all();
+  return jsonResponse({
+    points: current ? current.available_points : (profile.credits + (profile.bonus_points || 0)),
+    weeklyAllowance: CONFIG.WEEKLY_CREDITS,
+    resetAt: current?.credits_reset_at || profile.credits_reset_at,
+    history: (rows.results || []).map((row) => ({
+      delta: row.delta, reason: row.reason, createdAt: row.created_at,
+      metadata: (() => { try { return JSON.parse(row.metadata || "{}"); } catch { return {}; } })(),
+    })),
+    pricing: publicConfig().pricing,
+  });
+}
+
+async function handlePlugins(request, env) {
+  const user = await getUser(request, env);
+  if (!user) return jsonResponse({ error: "Sign in to manage integrations." }, 401);
+  const rows = await env.NEPTUNE_DB.prepare(
+    "SELECT provider, provider_username, scopes, created_at, updated_at FROM neptune_plugin_connections WHERE user_id = ? ORDER BY provider"
+  ).bind(user.id).all();
+  const connected = new Map((rows.results || []).map((row) => [row.provider, row]));
+  return jsonResponse({
+    plugins: [{
+      id: "github", name: "GitHub", category: "Development",
+      status: connected.has("github") ? "connected" : "not_connected",
+      account: connected.get("github")?.provider_username || null,
+      scopes: connected.get("github")?.scopes || "",
+      capabilities: ["Browse repositories", "Read files", "Inspect branches and pull requests"],
+    }],
+    githubOAuthConfigured: !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET && env.PLUGIN_TOKEN_ENCRYPTION_KEY),
+  });
+}
+
+
+function toBase64(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+function fromBase64(value) {
+  const binary = atob(value);
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+async function pluginEncryptionKey(env) {
+  if (!env.PLUGIN_TOKEN_ENCRYPTION_KEY) throw new Error("Plugin token encryption is not configured.");
+  const raw = fromBase64(env.PLUGIN_TOKEN_ENCRYPTION_KEY.trim());
+  if (raw.length !== 32) throw new Error("Plugin token encryption key must be 32 bytes encoded as Base64.");
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+async function encryptPluginToken(env, token) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await pluginEncryptionKey(env);
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(token));
+  const packed = new Uint8Array(iv.length + encrypted.byteLength);
+  packed.set(iv); packed.set(new Uint8Array(encrypted), iv.length);
+  return toBase64(packed);
+}
+async function decryptPluginToken(env, packedValue) {
+  const packed = fromBase64(packedValue);
+  if (packed.length < 29) throw new Error("Stored plugin token is invalid.");
+  const key = await pluginEncryptionKey(env);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: packed.slice(0, 12) }, key, packed.slice(12));
+  return new TextDecoder().decode(plain);
+}
+function githubRedirectUri(request, env) {
+  return String(env.GITHUB_REDIRECT_URI || new URL("/api/plugins/github/callback", request.url).toString()).trim();
+}
+function githubResultRedirect(request, result) {
+  const target = new URL("/", request.url);
+  target.searchParams.set("github", result);
+  return Response.redirect(target.toString(), 302);
+}
+async function handleGitHubConnect(request, env) {
+  const user = await getUser(request, env);
+  if (!user) return jsonResponse({ error: "Sign in to connect GitHub." }, 401);
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !env.PLUGIN_TOKEN_ENCRYPTION_KEY) {
+    return jsonResponse({ error: "GitHub connection is not configured yet. Add the GitHub OAuth credentials and token encryption key to Cloudflare Worker secrets." }, 503);
+  }
+  const stateBytes = crypto.getRandomValues(new Uint8Array(32));
+  const state = toBase64(stateBytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  const stateHash = await sha256Hex(state);
+  await env.NEPTUNE_DB.prepare(
+    "INSERT INTO neptune_oauth_states (state_hash, user_id, provider, expires_at) VALUES (?, ?, 'github', ?)"
+  ).bind(stateHash, user.id, Math.floor(Date.now() / 1000) + 600).run();
+  const authorize = new URL("https://github.com/login/oauth/authorize");
+  authorize.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
+  authorize.searchParams.set("redirect_uri", githubRedirectUri(request, env));
+  authorize.searchParams.set("scope", "read:user repo");
+  authorize.searchParams.set("state", state);
+  authorize.searchParams.set("allow_signup", "true");
+  return jsonResponse({ authorizeUrl: authorize.toString() });
+}
+async function handleGitHubCallback(request, env) {
+  const url = new URL(request.url);
+  if (url.searchParams.has("error")) return githubResultRedirect(request, "cancelled");
+  const code = url.searchParams.get("code") || "";
+  const state = url.searchParams.get("state") || "";
+  if (!code || code.length > 2000 || !state || state.length > 200) return jsonResponse({ error: "GitHub returned an invalid connection response." }, 400);
+  const stateHash = await sha256Hex(state);
+  const saved = await env.NEPTUNE_DB.prepare(
+    "SELECT user_id FROM neptune_oauth_states WHERE state_hash = ? AND provider = 'github' AND expires_at > ?"
+  ).bind(stateHash, Math.floor(Date.now() / 1000)).first();
+  await env.NEPTUNE_DB.prepare("DELETE FROM neptune_oauth_states WHERE state_hash = ?").bind(stateHash).run();
+  if (!saved?.user_id) return jsonResponse({ error: "GitHub connection expired or could not be verified. Start again from Neptune." }, 400);
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !env.PLUGIN_TOKEN_ENCRYPTION_KEY) return jsonResponse({ error: "GitHub connection is not configured." }, 503);
+  try {
+    const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: githubRedirectUri(request, env), state }),
+    });
+    const tokenData = await tokenResponse.json().catch(() => ({}));
+    if (!tokenResponse.ok || !tokenData.access_token) throw new Error("GitHub token exchange failed.");
+    const profileResponse = await fetch("https://api.github.com/user", {
+      headers: { Authorization: "Bearer " + tokenData.access_token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+    });
+    const profile = await profileResponse.json().catch(() => ({}));
+    if (!profileResponse.ok || !profile.id || !profile.login) throw new Error("GitHub account verification failed.");
+    const encrypted = await encryptPluginToken(env, tokenData.access_token);
+    const scopes = tokenData.scope || "read:user repo";
+    const sql = "INSERT INTO neptune_plugin_connections (user_id, provider, provider_user_id, provider_username, encrypted_access_token, scopes) VALUES (?, 'github', ?, ?, ?, ?) ON CONFLICT(user_id, provider) DO UPDATE SET provider_user_id = excluded.provider_user_id, provider_username = excluded.provider_username, encrypted_access_token = excluded.encrypted_access_token, scopes = excluded.scopes, updated_at = datetime('now')";
+    await env.NEPTUNE_DB.prepare(sql).bind(saved.user_id, String(profile.id), profile.login, encrypted, scopes).run();
+    return githubResultRedirect(request, "connected");
+  } catch (error) {
+    console.error("Neptune GitHub OAuth callback failed:", error);
+    return githubResultRedirect(request, "error");
+  }
+}
+async function handleGitHubRepos(request, env) {
+  const user = await getUser(request, env);
+  if (!user) return jsonResponse({ error: "Sign in to view connected repositories." }, 401);
+  const connection = await env.NEPTUNE_DB.prepare(
+    "SELECT encrypted_access_token FROM neptune_plugin_connections WHERE user_id = ? AND provider = 'github'"
+  ).bind(user.id).first();
+  if (!connection) return jsonResponse({ error: "Connect GitHub before browsing repositories." }, 404);
+  try {
+    const token = await decryptPluginToken(env, connection.encrypted_access_token);
+    const response = await fetch("https://api.github.com/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member", {
+      headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+    });
+    const data = await response.json().catch(() => []);
+    if (!response.ok || !Array.isArray(data)) return jsonResponse({ error: "GitHub repositories could not be loaded." }, response.status === 401 ? 401 : 502);
+    return jsonResponse({ repositories: data.map((repo) => ({
+      id: repo.id, fullName: repo.full_name, name: repo.name, private: !!repo.private,
+      description: repo.description || "", defaultBranch: repo.default_branch,
+      updatedAt: repo.updated_at, url: repo.html_url,
+    })) });
+  } catch (error) {
+    console.error("Neptune GitHub repository request failed:", error);
+    return jsonResponse({ error: "GitHub connection could not be used. Reconnect GitHub and try again." }, 502);
+  }
+}
+
+async function handleGitHubDisconnect(request, env) {
+  const user = await getUser(request, env);
+  if (!user) return jsonResponse({ error: "Sign in to manage integrations." }, 401);
+  await env.NEPTUNE_DB.prepare(
+    "DELETE FROM neptune_plugin_connections WHERE user_id = ? AND provider = 'github'"
+  ).bind(user.id).run();
+  return jsonResponse({ disconnected: true });
+}
+
+async function chargeRequestPoints(env, userId, points, requestId) {
+  if (!points) return { charged: 0, balance: null };
+  const balance = await spendCredits(env, userId, points);
+  if (balance === null) return null;
+  try {
+    await env.NEPTUNE_DB.prepare(
+      "INSERT INTO neptune_points_ledger (id, user_id, delta, reason, request_id, metadata) VALUES (?, ?, ?, 'ai_request', ?, ?)"
+    ).bind(crypto.randomUUID(), userId, -points, requestId, JSON.stringify({ points })).run();
+  } catch (error) {
+    await refundCredits(env, userId, points);
+    throw error;
+  }
+  return { charged: points, balance };
+}
+
+async function refundRequestPoints(env, userId, points, requestId) {
+  if (!points) return;
+  await env.NEPTUNE_DB.batch([
+    env.NEPTUNE_DB.prepare(
+      "UPDATE neptune_profiles SET bonus_points = bonus_points + ?, updated_at = datetime('now') WHERE id = ?"
+    ).bind(points, userId),
+    env.NEPTUNE_DB.prepare(
+      "INSERT INTO neptune_points_ledger (id, user_id, delta, reason, request_id, metadata) VALUES (?, ?, ?, 'request_refund', ?, ?)"
+    ).bind(crypto.randomUUID(), userId, points, requestId + ":refund", JSON.stringify({ refundedRequest: requestId })),
+  ]);
 }
 
 function describeAccess(profile) {
   return {
     signedIn: true,
-    credits: typeof profile.credits === "number" ? profile.credits : 0,
+    credits: typeof profile.available_points === "number" ? profile.available_points : (Number(profile.credits) || 0) + (Number(profile.bonus_points) || 0),
     creditsResetAt: profile.credits_reset_at || null,
     unlimited: false,
     plan: "free",
@@ -177,7 +401,7 @@ async function handleMe(request, env) {
   const currentProfile = await refreshWeeklyCredits(env, user.id);
   if (!currentProfile) return jsonResponse({ signedIn: true, setupError: true, ...publicConfig() }, 500);
   const completeProfile = await ensureProfile(env, user);
-  return jsonResponse(describeAccess({ ...completeProfile, credits: currentProfile.credits }));
+  return jsonResponse(describeAccess({ ...completeProfile, available_points: currentProfile.available_points }));
 }
 
 // ============================================================================
@@ -477,6 +701,23 @@ async function handleGenerate(request, env) {
     if (mode === "chat") {
       const guestGate = await gateGuestChat(request, env);
       if (guestGate instanceof Response) return guestGate;
+      const auth = guestGate ? null : await checkUser(request, env);
+      const user = auth?.user || null;
+      const requestId = globalThis.crypto?.randomUUID?.() || ("req_" + Date.now().toString(36) + Math.random().toString(36).slice(2));
+      let charge = null;
+      if (user) {
+        const profile = await ensureProfile(env, user);
+        await refreshWeeklyCredits(env, user.id);
+        const points = estimateRequestPoints(body);
+        charge = await chargeRequestPoints(env, user.id, points, requestId);
+        if (!charge) {
+          const latest = await env.NEPTUNE_DB.prepare("SELECT credits FROM neptune_profiles WHERE id = ?").bind(user.id).first();
+          return jsonResponse({
+            error: "You do not have enough points for this task. Choose a lighter mode or earn more points.",
+            code: "INSUFFICIENT_POINTS", requiredPoints: points, credits: latest?.available_points || 0,
+          }, 402);
+        }
+      }
       try {
         const response = await handleChat(env, {
           prompt,
@@ -490,12 +731,19 @@ async function handleGenerate(request, env) {
           specialist: ["general","scholar","developer","researcher","creator","analyst","business"].includes(body.specialist)?body.specialist:"general",
           agentMode: body.agentMode===true,
         });
-        if (guestGate && !response.ok) {
-          await refundGuestUsage(env, guestGate.guestKey, guestGate.windowStartedAt);
+        if (!response.ok) {
+          if (guestGate) await refundGuestUsage(env, guestGate.guestKey, guestGate.windowStartedAt);
+          if (user && charge?.charged) await refundRequestPoints(env, user.id, charge.charged, requestId);
+        }
+        if (user) {
+          const payload = await response.json().catch(() => ({}));
+          const latest = await env.NEPTUNE_DB.prepare("SELECT credits FROM neptune_profiles WHERE id = ?").bind(user.id).first();
+          return jsonResponse({ ...payload, credits: latest?.available_points ?? charge?.balance, chargedPoints: response.ok ? charge?.charged || 0 : 0 }, response.status);
         }
         return response;
       } catch (error) {
         if (guestGate) await refundGuestUsage(env, guestGate.guestKey, guestGate.windowStartedAt);
+        if (user && charge?.charged) await refundRequestPoints(env, user.id, charge.charged, requestId);
         throw error;
       }
     }
@@ -505,6 +753,7 @@ async function handleGenerate(request, env) {
       code: "MEDIA_GENERATION_DISABLED",
     }, 410);
   } catch (err) {
+    console.error("Neptune generation route failed:", err);
     return jsonResponse({ error: err.message || "Unexpected server error." }, 500);
   }
 }

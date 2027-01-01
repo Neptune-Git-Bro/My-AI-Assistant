@@ -5,6 +5,7 @@ import worker from "../worker.js";
 
 const originalFetch = globalThis.fetch;
 const workerSource = readFileSync(new URL("../worker.js", import.meta.url), "utf8");
+const pointsMigration = readFileSync(new URL("../migrations/d1/0002_points_plugins_rewards.sql", import.meta.url), "utf8");
 const json = (value, status = 200) => new Response(JSON.stringify(value), {
   status,
   headers: { "Content-Type": "application/json" },
@@ -40,6 +41,7 @@ const env = {
   SUPABASE_SERVICE_ROLE_KEY: "dummy",
   GEMINI_API_KEY: "test-gemini-key",
   OPENAI_API_KEY: "test-openai-key",
+  NEPTUNE_DB: mockD1({ first(sql) { if (sql.startsWith("UPDATE neptune_profiles")) return { credits: 14 }; if (sql.includes("SELECT credits, bonus_points")) return { credits: 14, available_points: 14, bonus_points: 0 }; if (sql.includes("SELECT id, email")) return { id: "test-user-id", credits: 15, custom_memory: null }; return null; } }),
 };
 
 test("Gemini remains the primary provider when it succeeds", async () => {
@@ -969,3 +971,43 @@ test("Neptune image generation has Workers Logs observability enabled", () => {
   assert.equal(config.observability.logs.head_sampling_rate, 1);
 });
 
+
+
+test("coding and high-compute requests use server-side point metering with refunds", () => {
+  assert.match(workerSource, /function estimateRequestPoints\(body\)/);
+  assert.match(workerSource, /const codeTask = body\.specialist === "developer"/);
+  assert.match(workerSource, /return Math\.min\(5, points\)/);
+  assert.match(workerSource, /INSUFFICIENT_POINTS/);
+  assert.match(workerSource, /refundRequestPoints\(env, user\.id, charge\.charged, requestId\)/);
+  assert.match(workerSource, /neptune_points_ledger/);
+});
+
+test("GitHub OAuth uses short-lived state and encrypted per-user tokens", () => {
+  assert.match(workerSource, /neptune_oauth_states/);
+  assert.match(workerSource, /expires_at > \?/);
+  assert.match(workerSource, /crypto\.subtle\.encrypt\(\{ name: "AES-GCM"/);
+  assert.match(workerSource, /crypto\.subtle\.decrypt\(\{ name: "AES-GCM"/);
+  assert.match(workerSource, /WHERE user_id = \? AND provider = 'github'/);
+  assert.match(workerSource, /api\.github\.com\/user\/repos/);
+});
+
+test("plugin token secrets are required and never returned by the plugin catalog", () => {
+  assert.match(workerSource, /PLUGIN_TOKEN_ENCRYPTION_KEY/);
+  assert.match(workerSource, /githubOAuthConfigured/);
+  assert.doesNotMatch(workerSource, /encrypted_access_token:\s*connection/);
+});
+
+
+test("earned bonus points are kept separate from the weekly allowance", () => {
+  assert.match(pointsMigration, /bonus_points INTEGER NOT NULL DEFAULT 0/);
+  assert.match(workerSource, /bonus_points = max\(bonus_points - \?, 0\)/);
+  assert.match(workerSource, /credits = credits - max\(\? - bonus_points, 0\)/);
+  assert.match(workerSource, /bonus_points = bonus_points \+ \?/);
+  assert.match(workerSource, /SET credits = \?, credits_reset_at = datetime/);
+});
+
+
+test("code requests are metered even when the developer specialist is not selected", () => {
+  assert.match(workerSource, /const codeIntent = \/\\b\(code\|coding\|programming/);
+  assert.match(workerSource, /body\.specialist === "developer" \|\| codeIntent/);
+});

@@ -1979,7 +1979,33 @@
       .home-action-icon { width:38px; height:38px; flex-basis:38px; }
     }
 
-</style>
+
+    /* Restore compact AI controls and keep guest status readable on phones. */
+    .ai-mode-menu { position:relative; flex:0 0 auto; }
+    .ai-mode-trigger { list-style:none; cursor:pointer; }
+    .ai-mode-trigger::-webkit-details-marker { display:none; }
+    .ai-mode-menu[open] .ai-mode-trigger { background:var(--surface-2); border-color:var(--line-strong); }
+    .ai-mode-panel { position:absolute; z-index:80; top:calc(100% + 10px); right:0; width:min(290px,calc(100vw - 24px)); padding:14px; border:1px solid var(--line); border-radius:17px; background:var(--surface-solid); box-shadow:0 18px 48px rgba(0,0,0,.32); }
+    .ai-mode-heading { margin:0 0 10px; color:var(--text); font-size:13px; font-weight:750; }
+    .ai-mode-panel .neptune-controls { display:flex !important; flex-direction:column; align-items:stretch; gap:9px; width:100%; min-width:0; padding:0; }
+    .ai-mode-panel .control-select { display:flex; flex-direction:column; align-items:stretch; gap:5px; width:100%; min-width:0; min-height:0; padding:9px 10px; }
+    .ai-mode-panel .control-select span { font-size:11px; color:var(--text-3); }
+    .ai-mode-panel .control-select select { width:100%; max-width:none; min-width:0; text-align:left; }
+    .ai-mode-panel .agent-toggle { width:100%; min-height:40px; }
+    .guest-pill-short { display:none; }
+    @media(max-width:600px) {
+      .topbar { gap:5px; padding-left:6px; padding-right:6px; }
+      .tb-left,.tb-right { gap:4px; min-width:0; }
+      .tb-left .brand { font-size:18px; gap:5px; }
+      .tb-left .brand .logo { width:27px; height:27px; }
+      .plan-pill { max-width:clamp(74px,24vw,118px); min-width:0; padding:7px 9px; gap:5px; font-size:12px; overflow:hidden; }
+      .plan-pill .guest-pill-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .guest-pill-full { display:none; }
+      .guest-pill-short { display:inline; }
+      .ai-mode-panel { top:calc(100% + 8px); }
+    }
+
+  </style>
 </head>
 <body>
 <a class="skip-link" href="#mainContent">Skip to main content</a>
@@ -2238,8 +2264,20 @@
         <div class="brand"><svg class="logo"><use href="#logo"/></svg>Neptune</div>
       </div>
       <div class="tb-right">
+        <details class="ai-mode-menu" id="aiModeMenu">
+          <summary class="icon-btn ai-mode-trigger" aria-label="AI modes" title="AI modes"><svg class="i"><use href="#i-settings"/></svg></summary>
+          <div class="ai-mode-panel">
+            <div class="ai-mode-heading">AI modes</div>
+            <div class="neptune-controls" id="neptuneControls">
+              <label class="control-select"><span>Response</span><select id="responseMode"><option value="automatic">Automatic</option><option value="quick">Quick</option><option value="balanced">Balanced</option><option value="deep">Deep Think</option></select></label>
+              <label class="control-select"><span>Specialist</span><select id="specialistMode"><option value="general">General</option><option value="scholar">Scholar</option><option value="developer">Developer</option><option value="researcher">Researcher</option><option value="creator">Creator</option><option value="analyst">Analyst</option><option value="business">Business</option></select></label>
+              <button type="button" class="agent-toggle" id="agentToggle" data-action="toggle-agent" aria-pressed="false">Agent Mode</button>
+            </div>
+          </div>
+        </details>
         <button class="plan-pill" id="planPill" data-action="open-upgrade"></button>
         <button class="icon-btn" data-action="new-chat" aria-label="New chat"><svg class="i"><use href="#i-newchat"/></svg></button>
+      </div>
       </div>
     </header>
 
@@ -2648,7 +2686,7 @@
     const pill = $("planPill");
     let cls = "plan-pill", html;
     if (!me.signedIn) {
-      html = icon("sparkles") + "<span>Guest · Chat only</span>";
+      html = icon("sparkles") + '<span class="guest-pill-label"><span class="guest-pill-full">Guest · Chat only</span><span class="guest-pill-short">Guest</span></span>';
     } else {
       const lowest = Math.min.apply(null, Object.values(me.costs));
       if (me.credits < lowest) cls += " low";
@@ -3331,25 +3369,23 @@
 
   function homeHtml() {
     const name = firstName();
-    const hello = name ? "Hi " + escapeHtml(name) : "Welcome to Neptune";
-    const tile = (ico, title, description, kind) =>
-      '<button class="home-action" data-action="suggest" data-kind="' + kind + '">' +
-      '<span class="home-action-icon">' + icon(ico) + '</span>' +
-      '<span class="home-action-copy"><b>' + title + '</b><small>' + description + '</small></span>' +
-      '<span class="home-action-arrow" aria-hidden="true">›</span></button>';
-    return '<div class="home home-redesign">' +
-      '<section class="home-top home-hero">' +
-      '<div class="home-kicker">' + icon("sparkles") + ' YOUR AI WORKSPACE</div>' +
-      '<h1>' + hello + '</h1>' +
-      '<p class="home-subtitle">What would you like to work on today?</p>' +
-      '</section>' +
-      '<section class="home-actions" aria-label="Get started">' +
-      tile("message-circle", "Start a conversation", "Ask anything or explore an idea", "chat") +
-      tile("gallery", "Create an image", "Turn a prompt into a visual", "image") +
-      tile("headphones", "Talk to Neptune", "Start a voice conversation", "voice") +
-      tile("pencil", "Write or edit", "Draft, improve or rewrite text", "write") +
-      '</section></div>';
+    const hello = name ? "Hi " + escapeHtml(name) + ", let\u2019s get into it" : "Hi, let\u2019s get into it";
+    const row = (ico, label, kind) => {
+      const ready = ["voice", "image", "write"].includes(kind);
+      const suffix = ready ? ' data-action="suggest" data-kind="' + kind + '"' : ' disabled title="Media provider setup required"';
+      return '<button class="sg"' + suffix + '>' + icon(ico) + "<span>" + label + (ready ? "" : " · Setup required") + "</span></button>";
+    };
+    return '<div class="home"><div class="home-top"><svg class="logo"><use href="#logo"/></svg><div class="home-kicker">' + icon("sparkles") + ' YOUR CREATIVE WORKSPACE</div><h1>' + hello + "</h1><p class=\"home-subtitle\">Think clearly. Create boldly. Bring your ideas to life with Neptune.</p></div>" +
+      '<div class="suggest">' +
+      row("headphones", "Start a voice chat", "voice") +
+      row("gallery", "Create an image", "image") +
+      row("music", "Compose a track", "music") +
+      row("video", "Create a video", "video") +
+      row("gif", "Make an animated GIF", "gif") +
+      row("pencil", "Write or edit", "write") +
+      "</div></div>";
   }
+
   function messageHtml(m, i) {
     if (m.role === "user") {
       if (editingMsgIndex === i) {

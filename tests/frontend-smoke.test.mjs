@@ -317,7 +317,7 @@ test("unavailable media actions are not advertised on the home screen", () => {
 
 test("web search and attachment controls are connected to chat request handling", () => {
   assert.match(html, /"toggle-search": \(\) => \{ useSearch = !useSearch; syncSheet\(\); renderChips\(\); \}/);
-  assert.match(html, /search: (useSearch||agentMode)&&mode==="chat"/);
+  assert.ok(html.includes('search: (useSearch||agentMode)&&mode==="chat"'));
   assert.match(html, /\$\("filePhotos"\)\.addEventListener\("change", \(e\) => \{ addFiles\(e\.target\.files, true\)/);
   assert.match(html, /\$\("fileDocs"\)\.addEventListener\("change", \(e\) => \{ addFiles\(e\.target\.files, false\)/);
 });
@@ -427,7 +427,7 @@ test("approved Neptune PNG logo is shipped in the public assets directory", () =
   const logo = readFileSync(new URL("../public/neptune-logo.png", import.meta.url));
   assert.equal(logo.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
   assert.match(html, /rel="icon"[^>]*href="\/neptune-logo\.png"/);
-  assert.doesNotMatch(html, /neptune-logo\.png|neptune-emblem\.webp/);
+  assert.doesNotMatch(html, /1798799432685\.png|neptune-emblem\.webp/);
   assert.ok((html.match(/src="\/neptune-logo\.png"/g) || []).length >= 8);
   assert.match(html, /class="auth-brand-logo" src="\/neptune-logo\.png"/);
   assert.match(html, /url\("\/neptune-logo\.png"\)/);

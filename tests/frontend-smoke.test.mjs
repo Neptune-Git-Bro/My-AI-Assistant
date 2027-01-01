@@ -554,3 +554,18 @@ test("sidebar navigation scrolls independently while account controls stay visib
   assert.match(html, /\.chat-list\s*\{[^}]*max-height:min\(22dvh, 180px\)/s);
   assert.match(html, /\.side-foot\s*\{[^}]*flex:0 0 auto/s);
 });
+
+
+test("Points and Rewards settings explain server-priced code tasks and verified ad rewards", () => {
+  assert.match(html, /data-tab="points">Points &amp; Rewards/);
+  assert.match(html, /id="pointsBalance"/);
+  assert.match(html, /Deep Think, Agent Mode, web search, attachments and longer tasks/);
+  assert.match(html, /trusted ad provider verifies a completed video view/);
+});
+
+test("GitHub integration settings support connect, repository browsing and disconnect", () => {
+  assert.match(html, /data-tab="integrations">Integrations/);
+  assert.match(html, /data-action="connect-github"/);
+  assert.match(html, /api\("\/api\/plugins\/github\/repos"\)/);
+  assert.match(html, /api\("\/api\/plugins\/github\/disconnect"/);
+});

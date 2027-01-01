@@ -2380,6 +2380,132 @@
       .feed { padding-left:9px; padding-right:9px; }
     }
 
+  
+    /* Final UI correction: one consistent theme, less promotional hero styling. */
+    html[data-theme="dark"] .sidebar {
+      background:#070d16 !important;
+      color:#eef6fb;
+      border-right:1px solid rgba(255,255,255,.09);
+    }
+    html[data-theme="dark"] .side-head,
+    html[data-theme="dark"] .side-actions,
+    html[data-theme="dark"] .sidebar-ai-controls,
+    html[data-theme="dark"] .side-foot {
+      background:#070d16;
+      color:#eef6fb;
+      border-color:rgba(255,255,255,.09);
+    }
+    html[data-theme="dark"] .ws-pill,
+    html[data-theme="dark"] .search input,
+    html[data-theme="dark"] .sidebar-ai-controls .control-select,
+    html[data-theme="dark"] .sidebar-ai-controls .agent-toggle,
+    html[data-theme="dark"] .theme-sw,
+    html[data-theme="dark"] .account {
+      background:#0d1622;
+      color:#eef6fb;
+      border-color:rgba(255,255,255,.1);
+    }
+    html[data-theme="dark"] .nav-btn,
+    html[data-theme="dark"] .chat-item,
+    html[data-theme="dark"] .side-label,
+    html[data-theme="dark"] .acc-name,
+    html[data-theme="dark"] .acc-sub,
+    html[data-theme="dark"] .theme-btn {
+      color:#d9e6ee;
+    }
+    html[data-theme="dark"] .nav-btn:hover,
+    html[data-theme="dark"] .chat-item:hover,
+    html[data-theme="dark"] .theme-btn:hover { background:rgba(255,255,255,.06); }
+    html[data-theme="light"] .sidebar {
+      background:#fff !important;
+      color:#123247;
+      border-right:1px solid rgba(6,40,61,.1);
+    }
+    html[data-theme="light"] .side-head,
+    html[data-theme="light"] .side-actions,
+    html[data-theme="light"] .sidebar-ai-controls,
+    html[data-theme="light"] .side-foot { background:#fff; }
+    html[data-theme="light"] .ws-pill,
+    html[data-theme="light"] .search input,
+    html[data-theme="light"] .sidebar-ai-controls .control-select,
+    html[data-theme="light"] .sidebar-ai-controls .agent-toggle,
+    html[data-theme="light"] .theme-sw,
+    html[data-theme="light"] .account {
+      background:#f3f8fa;
+      color:#123247;
+      border-color:rgba(6,40,61,.1);
+    }
+    html[data-theme="light"] .nav-btn,
+    html[data-theme="light"] .chat-item,
+    html[data-theme="light"] .side-label,
+    html[data-theme="light"] .acc-name,
+    html[data-theme="light"] .acc-sub,
+    html[data-theme="light"] .theme-btn { color:#23475b; }
+
+    .home {
+      justify-content:center;
+      align-items:center;
+      gap:clamp(22px,5vh,42px);
+      padding:28px 18px;
+    }
+    .home-top {
+      margin:0;
+      padding:0;
+      text-align:center;
+    }
+    .home-top .logo,
+    .home-kicker { display:none !important; }
+    .home-top h1 {
+      max-width:20ch;
+      margin:0 auto;
+      font-family:var(--body);
+      font-size:clamp(25px,5vw,34px);
+      font-weight:600;
+      letter-spacing:-.035em;
+      line-height:1.2;
+    }
+    .home-subtitle {
+      max-width:34ch;
+      margin:10px auto 0;
+      font-size:15px;
+      line-height:1.5;
+      color:var(--text-2);
+    }
+    .suggest {
+      max-width:520px;
+      gap:4px;
+      padding:0;
+    }
+    .sg {
+      min-height:54px;
+      padding:12px 14px;
+      gap:14px;
+      border:1px solid transparent;
+      border-radius:12px;
+      background:transparent;
+      font-size:15px;
+      font-weight:500;
+      box-shadow:none;
+      transform:none;
+    }
+    .sg .i { width:20px; height:20px; }
+    .sg:hover {
+      background:var(--hover);
+      border-color:var(--line);
+      transform:none;
+      box-shadow:none;
+    }
+    .main { background:var(--bg-0); }
+    .topbar { background:var(--bg-0); }
+    .feed { background:transparent; }
+    @media (max-width:760px) {
+      .home { gap:clamp(20px,4vh,34px); padding:18px 12px; }
+      .home-top h1 { font-size:clamp(24px,6.5vw,30px); }
+      .home-subtitle { font-size:14px; }
+      .suggest { width:100%; max-width:460px; }
+      .sg { min-height:50px; font-size:15px; }
+    }
+
   </style>
 </head>
 <body>
@@ -3745,17 +3871,16 @@
 
   function homeHtml() {
     const name = firstName();
-    const hello = name ? "Hi " + escapeHtml(name) + ", let\u2019s get into it" : "Hi, let\u2019s get into it";
+    const hello = name ? "Hi " + escapeHtml(name) : "What can I help with?";
     const row = (ico, label, kind) =>
-      '<button class="sg" data-action="suggest" data-kind="' + kind + '">' + icon(ico) + "<span>" + label + "</span></button>";
-    return '<div class="home"><div class="home-top"><svg class="logo"><use href="#logo"/></svg><div class="home-kicker">' + icon("sparkles") + ' YOUR CREATIVE WORKSPACE</div><h1>' + hello + "</h1><p class=\"home-subtitle\">Think clearly. Create boldly. Bring your ideas to life with Neptune.</p></div>" +
+      '<button class="sg" data-action="suggest" data-kind="' + kind + '">' + icon(ico) + "<span>" + label + "</span>" + "</button>";
+    return '<div class="home"><div class="home-top"><h1>' + hello + '</h1><p class="home-subtitle">Ask anything, or choose a starting point.</p></div>' +
       '<div class="suggest">' +
-      row("headphones", "Start a voice chat", "voice") +
+      row("headphones", "Voice chat", "voice") +
       row("gallery", "Create an image", "image") +
       row("pencil", "Write or edit", "write") +
       "</div></div>";
   }
-
   function messageHtml(m, i) {
     if (m.role === "user") {
       if (editingMsgIndex === i) {

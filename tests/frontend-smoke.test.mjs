@@ -544,3 +544,11 @@ test("home screen offers four useful working entry points with descriptions", ()
   assert.match(home, /data-action="suggest"/);
   assert.match(home, /sg-copy/);
 });
+
+
+test("sidebar can scroll to every navigation and account control on short screens", () => {
+  assert.match(html, /\.sidebar\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(html, /\.sidebar\s*\{[^}]*overscroll-behavior:\s*contain/s);
+  assert.match(html, /\.chat-list\s*\{[^}]*max-height:\s*min\(26dvh,\s*220px\)/s);
+  assert.match(html, /\.sidebar::-webkit-scrollbar/);
+});

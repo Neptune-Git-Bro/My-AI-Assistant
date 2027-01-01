@@ -2891,6 +2891,7 @@
         <p class="hint">Code tasks start at 1 point. Deep Think, Agent Mode, web search, attachments and longer tasks can each add 1 point. A request is capped at 5 points. Normal chat stays free. Failed AI requests are refunded.</p>
         <h3 style="margin-top:18px">Earn points by watching ads</h3>
         <p class="hint" id="rewardStatus">Ad rewards are being prepared. Points will only be granted after a trusted ad provider verifies a completed video view. No ads are currently available to earn points.</p>
+        <p class="hint">Points can only be used inside Neptune AI. They cannot be transferred, sold or exchanged for cash.</p>
         <div class="mem-list" id="pointsHistory"><div class="hint">Your recent point activity will appear here.</div></div>
       </div>
     </div>
@@ -4454,8 +4455,10 @@
     if (!confirm("Disconnect GitHub from Neptune AI?")) return;
     try {
       const response = await api("/api/plugins/github/disconnect", { method: "POST", body: "{}" });
-      if (!response.ok) throw new Error("GitHub could not be disconnected.");
-      toast("GitHub disconnected.", "ok"); loadPlugins();
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "GitHub could not be disconnected.");
+      toast(data.githubAccessRevoked ? "GitHub disconnected and access revoked." : "GitHub disconnected from Neptune. Remove Neptune AI from GitHub settings to revoke its access.", data.githubAccessRevoked ? "ok" : "");
+      loadPlugins();
     } catch (error) { toast(error.message || "Could not disconnect GitHub.", "error"); }
   }
 
@@ -4576,7 +4579,7 @@
       await signOut();
       closeModal("settingsModal");
       renderWorkspaces(); renderChatList(); renderMessages(); renderGallery();
-      toast("Neptune AI data deleted. Your shared login and Neptune Wallet are safe.");
+      toast("Neptune AI data deleted. Your shared login and Neptune Wallet are safe." + (data.githubConnected && !data.githubAccessRevoked ? " Remove Neptune AI from GitHub settings to revoke its access." : ""));
     } catch (err) {
       toast("Could not complete Neptune AI data deletion. Please try again.", "error");
     } finally {

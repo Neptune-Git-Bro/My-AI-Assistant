@@ -423,13 +423,49 @@ async function handleGitHubResource(request, env) {
   }
 }
 
+async function revokeGitHubAuthorization(env, encryptedAccessToken) {
+  if (!encryptedAccessToken) return true;
+  const clientId = String(env.GITHUB_CLIENT_ID || "").trim();
+  const clientSecret = String(env.GITHUB_CLIENT_SECRET || "").trim();
+  if (!clientId || !clientSecret) return false;
+  try {
+    const accessToken = await decryptPluginToken(env, encryptedAccessToken);
+    const basic = btoa(clientId + ":" + clientSecret);
+    const response = await fetch("https://api.github.com/applications/" + encodeURIComponent(clientId) + "/grant", {
+      method: "DELETE",
+      headers: {
+        Authorization: "Basic " + basic,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "Neptune-AI",
+      },
+      body: JSON.stringify({ access_token: accessToken }),
+      signal: AbortSignal.timeout(10000),
+    });
+    return response.status === 204 || response.status === 404;
+  } catch (error) {
+    console.error("Neptune GitHub authorization revocation failed:", error);
+    return false;
+  }
+}
+
 async function handleGitHubDisconnect(request, env) {
   const user = await getUser(request, env);
   if (!user) return jsonResponse({ error: "Sign in to manage integrations." }, 401);
-  await env.NEPTUNE_DB.prepare(
-    "DELETE FROM neptune_plugin_connections WHERE user_id = ? AND provider = 'github'"
-  ).bind(user.id).run();
-  return jsonResponse({ disconnected: true });
+  const connection = await env.NEPTUNE_DB.prepare(
+    "SELECT encrypted_access_token FROM neptune_plugin_connections WHERE user_id = ? AND provider = 'github'"
+  ).bind(user.id).first();
+  const githubAccessRevoked = await revokeGitHubAuthorization(env, connection?.encrypted_access_token);
+  await env.NEPTUNE_DB.batch([
+    env.NEPTUNE_DB.prepare(
+      "DELETE FROM neptune_plugin_connections WHERE user_id = ? AND provider = 'github'"
+    ).bind(user.id),
+    env.NEPTUNE_DB.prepare(
+      "DELETE FROM neptune_oauth_states WHERE user_id = ? AND provider = 'github'"
+    ).bind(user.id),
+  ]);
+  return jsonResponse({ disconnected: true, githubAccessRevoked });
 }
 
 async function chargeRequestPoints(env, userId, points, requestId) {
@@ -1379,13 +1415,28 @@ async function handleDeleteAccount(request, env) {
     // Remove private generated media first. If storage deletion fails, retain the
     // D1 records so the user can retry and the request is not reported as complete.
     const deletedMediaObjects = await deleteUserGeneratedMedia(env, user.id);
+    const githubConnection = await env.NEPTUNE_DB.prepare(
+      "SELECT encrypted_access_token FROM neptune_plugin_connections WHERE user_id = ? AND provider = 'github'"
+    ).bind(user.id).first();
+    const githubAccessRevoked = await revokeGitHubAuthorization(env, githubConnection?.encrypted_access_token);
     await env.NEPTUNE_DB.batch([
       env.NEPTUNE_DB.prepare("DELETE FROM neptune_chats WHERE user_id = ?").bind(user.id),
       env.NEPTUNE_DB.prepare("DELETE FROM neptune_voice_usage WHERE user_id = ?").bind(user.id),
+      env.NEPTUNE_DB.prepare("DELETE FROM neptune_points_ledger WHERE user_id = ?").bind(user.id),
+      env.NEPTUNE_DB.prepare("DELETE FROM neptune_reward_events WHERE user_id = ?").bind(user.id),
+      env.NEPTUNE_DB.prepare("DELETE FROM neptune_plugin_connections WHERE user_id = ?").bind(user.id),
+      env.NEPTUNE_DB.prepare("DELETE FROM neptune_oauth_states WHERE user_id = ?").bind(user.id),
       env.NEPTUNE_DB.prepare("DELETE FROM neptune_profiles WHERE id = ?").bind(user.id),
     ]);
     // Shared Supabase Auth and all Wallet-owned tables are intentionally untouched.
-    return jsonResponse({ deleted: true, scope: "neptune_ai_only", deletedMediaObjects, sharedLoginPreserved: true });
+    return jsonResponse({
+      deleted: true,
+      scope: "neptune_ai_only",
+      deletedMediaObjects,
+      sharedLoginPreserved: true,
+      githubConnected: !!githubConnection,
+      githubAccessRevoked,
+    });
   } catch (err) {
     console.error("Neptune AI account data deletion failed:", err);
     return jsonResponse({ error: "Neptune AI data deletion could not be completed. Please try again." }, 500);

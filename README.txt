@@ -63,15 +63,17 @@ PRODUCT ROADMAP
   approval.
 
 CURRENT STATUS (2027-01-01)
-- The sidebar controls and composer are present in the frontend.
-- Unavailable music, video and GIF actions have been removed from the home screen.
-- The extra closing div in the topbar was removed.
-- Frontend regression tests now check real HTML id attributes and event-listener
-  selectors instead of incorrectly escaped patterns.
-- GitHub automated tests: 80 passed, 0 failed on the latest completed test run.
-- Worker syntax and backend routing checks passed in the latest completed workflow.
-- Live browser/device testing and live Worker-to-D1 integration remain outstanding.
-- Preview build for the latest changes was queued; a queued build is not a deployment.
+- Development PR #1 was merged after explicit user approval.
+- Latest merge commit: bb902aadc35a00eb13a4766d8d59c88c8d5a2730.
+- Latest production release attempt ran all 81 automated tests successfully.
+- Production D1 database neptune-ai-db contains the four Neptune AI tables with
+  columns matching migrations/d1/0001_neptune_ai_schema.sql.
+- The GitHub Cloudflare token was rejected by the D1 API with error 7403.
+- The automatic D1 migration step was removed from the deploy workflow as a
+  temporary workaround because the existing production schema is already present.
+- Worker deployment must still be confirmed after the next production workflow run.
+- Live Worker-to-D1 integration and real browser/device end-to-end testing remain
+  outstanding.
 
 Do not mark the project complete based on static checks alone. Record the result of
 each live integration and browser test before moving to production.

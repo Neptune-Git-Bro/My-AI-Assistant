@@ -530,7 +530,7 @@ async function handleGenerate(request, env) {
       const generated = await callGemini(env, CONFIG.GEMINI_IMAGE_MODEL, {
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" } },
-      }, "v1");
+      });
       if (!generated.ok) throw new Error(generated.error || "Gemini image generation failed.");
       const imagePart = candidateParts(generated.data).find((part) => part && part.inlineData && typeof part.inlineData.data === "string");
       if (!imagePart) throw new Error("Gemini did not return an image. Try a clearer prompt.");

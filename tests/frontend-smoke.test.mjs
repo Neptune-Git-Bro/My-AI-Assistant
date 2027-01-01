@@ -314,12 +314,33 @@ test("legacy persistent guest data is cleared when entering guest mode", () => {
   assert.match(html, /if \(!activeStorageUserId \|\| activeStorageUserId === "guest"\) return/);
 });
 
-test("Neptune keeps response modes, specialist roles and Agent Mode inside Settings", () => {
-  for (const id of ["settingsResponseMode","settingsSpecialistMode","settingsAgentToggle"]) assert.match(html, new RegExp('id="' + id + '"'));
-  for (const id of ["responseMode","specialistMode","agentToggle"]) assert.doesNotMatch(html, new RegExp('id="' + id + '"'));
+test("Neptune keeps AI controls in the sidebar instead of the header", () => {
+  const sidebarStart = html.indexOf('<aside class="sidebar" id="sidebar">');
+  const sidebarEnd = html.indexOf('</aside>', sidebarStart);
+  const headerStart = html.indexOf('<header class="topbar">');
+  const headerEnd = html.indexOf('</header>', headerStart);
+  assert.ok(sidebarStart >= 0 && sidebarEnd > sidebarStart);
+  assert.ok(headerStart >= 0 && headerEnd > headerStart);
+  const sidebar = html.slice(sidebarStart, sidebarEnd);
+  const header = html.slice(headerStart, headerEnd);
+  for (const id of ["responseMode","specialistMode","agentToggle"]) assert.match(sidebar, new RegExp('id="' + id + '"'));
+  assert.doesNotMatch(header, /responseMode|specialistMode|agentToggle|aiModeMenu/);
+  assert.equal((html.match(/id="responseMode"/g) || []).length, 1);
+  assert.equal((html.match(/id="specialistMode"/g) || []).length, 1);
+  assert.equal((html.match(/id="agentToggle"/g) || []).length, 1);
   for (const value of ["automatic","quick","balanced","deep","scholar","developer","researcher","creator","analyst","business"]) assert.match(html, new RegExp('value="' + value + '"'));
   assert.match(html, /if \(responseModeControl\) responseModeControl\.addEventListener/);
   assert.match(html, /if \(specialistModeControl\) specialistModeControl\.addEventListener/);
+});
+
+test("message composer remains inside the main app and available for typing", () => {
+  const mainStart = html.indexOf('<main class="main" id="mainContent"');
+  const mainEnd = html.indexOf('</main>', mainStart);
+  assert.ok(mainStart >= 0 && mainEnd > mainStart);
+  const main = html.slice(mainStart, mainEnd);
+  assert.match(main, /<div class="composer">[\s\S]*?<textarea id="promptInput"/);
+  assert.match(main, /data-action="primary"/);
+  assert.match(html, /\.composer\s*\{[^}]*flex:\s*0 0 auto/s);
 });
 test("Neptune supports pinned chats", () => {
   assert.match(html, /id="pinnedChatList"/);

@@ -234,7 +234,12 @@ test("cloud chat writes use the verified user ID and strip client attachment thu
           user_id: "attacker-controlled-user",
           title: "My chat",
           workspaceId: "ws_general",
-          messages: [{ role: "user", text: "Hello", attachments: [{ name: "photo.png", kind: "image", thumb: "data:image/png;base64,SECRET" }] }],
+          messages: [{
+            role: "user", text: "Hello", mode: "chat", assistantMode: "deep",
+            specialist: "developer", agentMode: true, search: true, think: true,
+            systemPrompt: "Use the developer specialist.",
+            attachments: [{ name: "photo.png", kind: "image", thumb: "data:image/png;base64,SECRET" }],
+          }],
         }],
       }),
     });
@@ -248,6 +253,13 @@ test("cloud chat writes use the verified user ID and strip client attachment thu
     const savedMessages = JSON.parse(statements[0].values[4]);
     assert.equal(savedMessages[0].attachments[0].name, "photo.png");
     assert.equal("thumb" in savedMessages[0].attachments[0], false);
+    assert.equal(savedMessages[0].mode, "chat");
+    assert.equal(savedMessages[0].assistantMode, "deep");
+    assert.equal(savedMessages[0].specialist, "developer");
+    assert.equal(savedMessages[0].agentMode, true);
+    assert.equal(savedMessages[0].search, true);
+    assert.equal(savedMessages[0].think, true);
+    assert.equal(savedMessages[0].systemPrompt, "Use the developer specialist.");
   } finally {
     globalThis.fetch = originalFetch;
   }

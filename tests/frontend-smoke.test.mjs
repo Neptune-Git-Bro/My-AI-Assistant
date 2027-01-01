@@ -569,6 +569,11 @@ test("Points and Rewards settings explain server-priced code tasks and verified 
   assert.match(html, /trusted ad provider verifies a completed video view/);
 });
 
+test("GitHub disconnect and account deletion disclose when external access still needs revoking", () => {
+  assert.match(html, /Remove Neptune AI from GitHub settings to revoke its access/);
+  assert.match(html, /data\.githubAccessRevoked/);
+});
+
 test("GitHub integration settings support connect, repository browsing and disconnect", () => {
   assert.match(html, /data-tab="integrations">Integrations/);
   assert.match(html, /data-action="connect-github"/);

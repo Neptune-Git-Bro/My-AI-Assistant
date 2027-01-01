@@ -2833,7 +2833,7 @@
 
     <div class="set-tabs" role="tablist">
       <button type="button" class="set-tab active" data-action="set-tab" data-tab="general">General</button><button type="button" class="set-tab" data-action="set-tab" data-tab="account">Account</button><button type="button" class="set-tab" data-action="set-tab" data-tab="appearance">Appearance</button>
-      <button type="button" class="set-tab" data-action="set-tab" data-tab="memory">Memory</button><button type="button" class="set-tab" data-action="set-tab" data-tab="voice">Voice</button><button type="button" class="set-tab" data-action="set-tab" data-tab="data">Data &amp; Privacy</button><button type="button" class="set-tab" data-action="set-tab" data-tab="points">Points &amp; Rewards</button>
+      <button type="button" class="set-tab" data-action="set-tab" data-tab="memory">Memory</button><button type="button" class="set-tab" data-action="set-tab" data-tab="voice">Voice</button><button type="button" class="set-tab" data-action="set-tab" data-tab="data">Data &amp; Privacy</button><button type="button" class="set-tab" data-action="set-tab" data-tab="points">Points &amp; Rewards</button><button type="button" class="set-tab" data-action="set-tab" data-tab="integrations">Integrations</button>
     </div>
 
     <div class="set-pane" data-pane="general"><div class="set-sec" style="margin-top:0;padding-top:0;border-top:none"><h3>AI behaviour</h3><p class="hint">Choose how Neptune approaches new conversations.</p>
@@ -2892,6 +2892,17 @@
         <h3 style="margin-top:18px">Earn points by watching ads</h3>
         <p class="hint" id="rewardStatus">Ad rewards are being prepared. Points will only be granted after a trusted ad provider verifies a completed video view. No ads are currently available to earn points.</p>
         <div class="mem-list" id="pointsHistory"><div class="hint">Your recent point activity will appear here.</div></div>
+      </div>
+    </div>
+    <div class="set-pane" data-pane="integrations" hidden>
+      <div class="set-sec" style="margin-top:0;padding-top:0;border-top:none">
+        <h3>Connected tools</h3>
+        <p class="hint">Connect services Neptune can use in your workspace. Connections are private to your Neptune account.</p>
+        <div class="account-profile-card">
+          <div class="account-profile-meta"><b>GitHub</b><small id="githubStatus">Checking connection...</small><small>Repository browsing is available after connection. Neptune asks before making repository changes.</small></div>
+          <button type="button" class="btn btn-primary" id="githubConnectBtn" style="width:auto;padding:8px 12px" data-action="connect-github">Connect</button>
+        </div>
+        <div id="githubRepos" class="mem-list" style="margin-top:12px"><div class="hint">Connect GitHub to see your repositories.</div></div>
       </div>
     </div>
     <div class="set-pane" data-pane="voice" hidden>
@@ -4321,6 +4332,68 @@
     if($("settingsResponseMode"))$("settingsResponseMode").value=assistantMode;if($("settingsSpecialistMode"))$("settingsSpecialistMode").value=specialistMode;
     if($("agentToggle"))$("agentToggle").setAttribute("aria-pressed",agentMode?"true":"false");if($("settingsAgentToggle"))$("settingsAgentToggle").classList.toggle("on",agentMode);
   }
+  async function loadPlugins() {
+    const status = $("githubStatus");
+    const button = $("githubConnectBtn");
+    const list = $("githubRepos");
+    if (!status || !button || !list) return;
+    if (!session || !session.user) {
+      status.textContent = "Sign in to connect GitHub.";
+      button.textContent = "Sign in";
+      list.textContent = "GitHub connections require a Neptune account.";
+      return;
+    }
+    status.textContent = "Checking connection...";
+    try {
+      const response = await api("/api/plugins");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not load integrations.");
+      const github = (data.plugins || []).find((item) => item.id === "github");
+      const connected = github && github.status === "connected";
+      status.textContent = connected ? "Connected as @" + github.account : (data.githubOAuthConfigured ? "Not connected" : "Setup required: GitHub OAuth credentials are not configured.");
+      button.textContent = connected ? "Disconnect" : "Connect GitHub";
+      button.dataset.action = connected ? "disconnect-github" : "connect-github";
+      list.replaceChildren();
+      if (!connected) {
+        const note = document.createElement("div"); note.className = "hint";
+        note.textContent = data.githubOAuthConfigured ? "Connect your GitHub account to browse repositories." : "GitHub OAuth App credentials and an encryption key must be added to Cloudflare Worker secrets before connecting.";
+        list.appendChild(note);
+        return;
+      }
+      const reposResponse = await api("/api/plugins/github/repos");
+      const reposData = await reposResponse.json().catch(() => ({}));
+      if (!reposResponse.ok) throw new Error(reposData.error || "Could not load repositories.");
+      (reposData.repositories || []).forEach((repo) => {
+        const item = document.createElement("div"); item.className = "mem-item";
+        const name = document.createElement("span"); name.textContent = repo.fullName + (repo.private ? " · Private" : " · Public");
+        const link = document.createElement("a"); link.href = repo.url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "Open";
+        item.append(name, link); list.appendChild(item);
+      });
+      if (!reposData.repositories || !reposData.repositories.length) list.textContent = "No repositories were returned by GitHub.";
+    } catch (error) {
+      status.textContent = error.message || "Integration status unavailable.";
+    }
+  }
+
+  async function connectGitHub() {
+    if (!session || !session.user) { openAuth("signin", "Sign in to connect GitHub."); return; }
+    try {
+      const response = await api("/api/plugins/github/connect", { method: "POST", body: "{}" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.authorizeUrl) throw new Error(data.error || "GitHub connection could not start.");
+      window.location.assign(data.authorizeUrl);
+    } catch (error) { toast(error.message || "GitHub connection could not start.", "error"); }
+  }
+
+  async function disconnectGitHub() {
+    if (!confirm("Disconnect GitHub from Neptune AI?")) return;
+    try {
+      const response = await api("/api/plugins/github/disconnect", { method: "POST", body: "{}" });
+      if (!response.ok) throw new Error("GitHub could not be disconnected.");
+      toast("GitHub disconnected.", "ok"); loadPlugins();
+    } catch (error) { toast(error.message || "Could not disconnect GitHub.", "error"); }
+  }
+
   async function loadPoints() {
     const balance = $("pointsBalance");
     if (!balance) return;
@@ -5059,8 +5132,11 @@
       document.querySelectorAll(".set-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
       document.querySelectorAll(".set-pane").forEach((p) => { p.hidden = p.dataset.pane !== tab; });
       if (tab === "points") loadPoints();
+      if (tab === "integrations") loadPlugins();
     },
     "refresh-points": loadPoints,
+    "connect-github": connectGitHub,
+    "disconnect-github": disconnectGitHub,
     "toggle-memory": () => {
       memoryEnabled = !memoryEnabled;
       accountSet("neptune_memory_on", memoryEnabled ? "1" : "0");

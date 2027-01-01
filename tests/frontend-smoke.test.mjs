@@ -366,7 +366,7 @@ test("Neptune voice personality is warm and supports natural Nigerian Pidgin whe
 });
 
 test("frontend startup listeners reference real, unique element IDs", () => {
-  const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]);
+  const ids = [...html.matchAll(/\sid=["']([^"']+)["']/g)].map((match) => match[1]);
   const uniqueIds = new Set(ids);
   assert.equal(uniqueIds.size, ids.length, "duplicate HTML IDs can bind controls to the wrong element");
   const listeners = [...html.matchAll(/\$\(["']([^"']+)["']\)\.addEventListener/g)].map((match) => match[1]);

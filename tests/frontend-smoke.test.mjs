@@ -463,3 +463,21 @@ test("regeneration does not silently discard attachments that are no longer avai
   assert.match(retry, /userMsg\.attachments && userMsg\.attachments\.length/);
   assert.match(retry, /files that are no longer available\. Attach them again to retry/);
 });
+
+
+test("cloud chat sync removes local thumbnail payloads and bounds request batches", () => {
+  const snapshotStart = html.indexOf("function makeCloudChatSnapshot(chat)");
+  const syncStart = html.indexOf("async function syncCloudChats()");
+  const syncEnd = html.indexOf("async function refreshPrivateMediaUrls()", syncStart);
+  assert.ok(snapshotStart >= 0 && syncStart > snapshotStart && syncEnd > syncStart);
+  const snapshot = html.slice(snapshotStart, syncStart);
+  const sync = html.slice(syncStart, syncEnd);
+  assert.match(snapshot, /slice\(-200\)/);
+  assert.match(snapshot, /messageBytes > 480 \* 1024/);
+  assert.match(snapshot, /name: typeof attachment\?\.name/);
+  assert.match(snapshot, /kind: typeof attachment\?\.kind/);
+  assert.doesNotMatch(snapshot, /thumb/);
+  assert.match(sync, /maxBatchBytes = 1536 \* 1024/);
+  assert.match(sync, /for \(const chunk of batches\)/);
+  assert.match(sync, /One very large chat could not be synced/);
+});

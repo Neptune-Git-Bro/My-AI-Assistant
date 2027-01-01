@@ -423,13 +423,49 @@ async function handleGitHubResource(request, env) {
   }
 }
 
+async function revokeGitHubAuthorization(env, encryptedAccessToken) {
+  if (!encryptedAccessToken) return true;
+  const clientId = String(env.GITHUB_CLIENT_ID || "").trim();
+  const clientSecret = String(env.GITHUB_CLIENT_SECRET || "").trim();
+  if (!clientId || !clientSecret) return false;
+  try {
+    const accessToken = await decryptPluginToken(env, encryptedAccessToken);
+    const basic = btoa(clientId + ":" + clientSecret);
+    const response = await fetch("https://api.github.com/applications/" + encodeURIComponent(clientId) + "/grant", {
+      method: "DELETE",
+      headers: {
+        Authorization: "Basic " + basic,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "Neptune-AI",
+      },
+      body: JSON.stringify({ access_token: accessToken }),
+      signal: AbortSignal.timeout(10000),
+    });
+    return response.status === 204 || response.status === 404;
+  } catch (error) {
+    console.error("Neptune GitHub authorization revocation failed:", error);
+    return false;
+  }
+}
+
 async function handleGitHubDisconnect(request, env) {
   const user = await getUser(request, env);
   if (!user) return jsonResponse({ error: "Sign in to manage integrations." }, 401);
-  await env.NEPTUNE_DB.prepare(
-    "DELETE FROM neptune_plugin_connections WHERE user_id = ? AND provider = 'github'"
-  ).bind(user.id).run();
-  return jsonResponse({ disconnected: true });
+  const connection = await env.NEPTUNE_DB.prepare(
+    "SELECT encrypted_access_token FROM neptune_plugin_connections WHERE user_id = ? AND provider = 'github'"
+  ).bind(user.id).first();
+  const githubAccessRevoked = await revokeGitHubAuthorization(env, connection?.encrypted_access_token);
+  await env.NEPTUNE_DB.batch([
+    env.NEPTUNE_DB.prepare(
+      "DELETE FROM neptune_plugin_connections WHERE user_id = ? AND provider = 'github'"
+    ).bind(user.id),
+    env.NEPTUNE_DB.prepare(
+      "DELETE FROM neptune_oauth_states WHERE user_id = ? AND provider = 'github'"
+    ).bind(user.id),
+  ]);
+  return jsonResponse({ disconnected: true, githubAccessRevoked });
 }
 
 async function chargeRequestPoints(env, userId, points, requestId) {

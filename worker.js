@@ -343,7 +343,7 @@ async function handleGitHubResource(request, env) {
   const path = url.searchParams.get("path") || "";
   const ref = url.searchParams.get("ref") || "";
   const query = url.searchParams.get("q") || "";
-  if (!/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repo) || repo.includes("..")) {
+  if (!/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(repo) || repo.includes("..")) {
     return jsonResponse({ error: "Choose a valid repository." }, 400);
   }
   if (!["repo", "contents", "branches", "commits", "issues", "pulls", "search"].includes(kind)) {

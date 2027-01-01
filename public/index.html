@@ -2420,19 +2420,25 @@
     .sidebar {
       min-height:0;
       height:100dvh;
-      overflow:hidden;
+      max-height:100dvh;
+      overflow-x:hidden;
+      overflow-y:auto;
+      overscroll-behavior:contain;
+      scrollbar-gutter:stable;
+      scrollbar-width:thin;
     }
     .side-head,.ws-bar,.side-actions,.sidebar-ai-controls,.search,
-    .sidebar > .side-label,.side-foot {
-      flex:0 0 auto;
-    }
+    .sidebar > .side-label,.side-foot { flex:0 0 auto; }
     .chat-list {
       min-height:0;
-      flex:1 1 0;
+      flex:0 0 auto;
+      max-height:min(26dvh, 220px);
       overflow-x:hidden;
       overflow-y:auto;
       overscroll-behavior:contain;
     }
+    .sidebar::-webkit-scrollbar,.chat-list::-webkit-scrollbar { width:6px; }
+    .sidebar::-webkit-scrollbar-thumb,.chat-list::-webkit-scrollbar-thumb { background:var(--line-2); border-radius:999px; }
     .pinned-list:empty { display:none; }
     .side-foot {
       padding-bottom:max(12px, env(safe-area-inset-bottom));

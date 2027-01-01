@@ -28,13 +28,10 @@ jobs:
       - name: Run automated tests
         run: npm test
 
-      - name: Apply Neptune AI D1 migrations
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: b8c72373c3663c325d4b00b72eeae8c2
-          wranglerVersion: '4.173.1'
-          command: d1 migrations apply NEPTUNE_DB --remote
+      # The production Neptune AI D1 schema is already provisioned and verified.
+      # The repository's Cloudflare token currently lacks D1 API authorization
+      # (Cloudflare error 7403), so migrations must be applied separately until
+      # that token is updated with D1 Read and D1 Write permissions.
 
       - name: Deploy main Neptune AI Worker
         uses: cloudflare/wrangler-action@v3

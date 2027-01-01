@@ -2833,7 +2833,7 @@
 
     <div class="set-tabs" role="tablist">
       <button type="button" class="set-tab active" data-action="set-tab" data-tab="general">General</button><button type="button" class="set-tab" data-action="set-tab" data-tab="account">Account</button><button type="button" class="set-tab" data-action="set-tab" data-tab="appearance">Appearance</button>
-      <button type="button" class="set-tab" data-action="set-tab" data-tab="memory">Memory</button><button type="button" class="set-tab" data-action="set-tab" data-tab="voice">Voice</button><button type="button" class="set-tab" data-action="set-tab" data-tab="data">Data &amp; Privacy</button>
+      <button type="button" class="set-tab" data-action="set-tab" data-tab="memory">Memory</button><button type="button" class="set-tab" data-action="set-tab" data-tab="voice">Voice</button><button type="button" class="set-tab" data-action="set-tab" data-tab="data">Data &amp; Privacy</button><button type="button" class="set-tab" data-action="set-tab" data-tab="points">Points &amp; Rewards</button>
     </div>
 
     <div class="set-pane" data-pane="general"><div class="set-sec" style="margin-top:0;padding-top:0;border-top:none"><h3>AI behaviour</h3><p class="hint">Choose how Neptune approaches new conversations.</p>
@@ -2882,6 +2882,18 @@
       <button class="btn btn-primary" data-action="save-settings">Save preferences</button>
     </div>
 
+    <div class="set-pane" data-pane="points" hidden>
+      <div class="set-sec" style="margin-top:0;padding-top:0;border-top:none">
+        <h3>Your points</h3>
+        <p class="hint">Points are used for coding and higher-compute tasks. Your balance is managed securely by Neptune.</p>
+        <div class="account-profile-card"><div class="account-profile-meta"><b id="pointsBalance">Loading points...</b><small id="pointsReset">Weekly allowance: 15 points</small></div><button type="button" class="btn btn-quiet" style="width:auto;padding:8px 12px" data-action="refresh-points">Refresh</button></div>
+        <h3 style="margin-top:18px">How task costs work</h3>
+        <p class="hint">Code tasks start at 1 point. Deep Think, Agent Mode, web search, attachments and longer tasks can each add 1 point. A request is capped at 5 points. Normal chat stays free. Failed AI requests are refunded.</p>
+        <h3 style="margin-top:18px">Earn points by watching ads</h3>
+        <p class="hint" id="rewardStatus">Ad rewards are being prepared. Points will only be granted after a trusted ad provider verifies a completed video view. No ads are currently available to earn points.</p>
+        <div class="mem-list" id="pointsHistory"><div class="hint">Your recent point activity will appear here.</div></div>
+      </div>
+    </div>
     <div class="set-pane" data-pane="voice" hidden>
       <div class="voice-card">
         <div>
@@ -4309,12 +4321,49 @@
     if($("settingsResponseMode"))$("settingsResponseMode").value=assistantMode;if($("settingsSpecialistMode"))$("settingsSpecialistMode").value=specialistMode;
     if($("agentToggle"))$("agentToggle").setAttribute("aria-pressed",agentMode?"true":"false");if($("settingsAgentToggle"))$("settingsAgentToggle").classList.toggle("on",agentMode);
   }
+  async function loadPoints() {
+    const balance = $("pointsBalance");
+    if (!balance) return;
+    if (!session || !session.user) {
+      balance.textContent = "Sign in to view your points";
+      $("pointsReset").textContent = "Guest chats are temporary.";
+      $("pointsHistory").textContent = "Sign in to view point activity.";
+      return;
+    }
+    balance.textContent = "Loading points...";
+    try {
+      const response = await api("/api/points");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not load points.");
+      balance.textContent = data.points + (data.points === 1 ? " point available" : " points available");
+      $("pointsReset").textContent = "Weekly allowance: " + data.weeklyAllowance + " points";
+      const history = $("pointsHistory");
+      history.replaceChildren();
+      if (!Array.isArray(data.history) || !data.history.length) {
+        const empty = document.createElement("div"); empty.className = "hint"; empty.textContent = "No point activity yet."; history.appendChild(empty);
+      } else {
+        data.history.forEach((item) => {
+          const line = document.createElement("div"); line.className = "mem-item";
+          const label = document.createElement("span");
+          label.textContent = String(item.reason || "Activity").replace(/_/g, " ");
+          const amount = document.createElement("b");
+          amount.textContent = (item.delta > 0 ? "+" : "") + item.delta + " points";
+          line.append(label, amount); history.appendChild(line);
+        });
+      }
+    } catch (error) {
+      balance.textContent = "Points unavailable";
+      $("pointsReset").textContent = error.message || "Try again shortly.";
+    }
+  }
+
   function openSettings() {
     $("customInstrInput").value = customInstructions;
     renderNeptuneControls(); renderVoiceSettings();
     $("deleteAccSec").hidden = !session;
     renderAccount();
     renderMemories();
+    loadPoints();
     openModal("settingsModal");
   }
 
@@ -5009,7 +5058,9 @@
       const tab = el.dataset.tab;
       document.querySelectorAll(".set-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
       document.querySelectorAll(".set-pane").forEach((p) => { p.hidden = p.dataset.pane !== tab; });
+      if (tab === "points") loadPoints();
     },
+    "refresh-points": loadPoints,
     "toggle-memory": () => {
       memoryEnabled = !memoryEnabled;
       accountSet("neptune_memory_on", memoryEnabled ? "1" : "0");

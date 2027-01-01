@@ -982,6 +982,42 @@ test("coding and high-compute requests use server-side point metering with refun
   assert.match(workerSource, /neptune_points_ledger/);
 });
 
+test("GitHub repository resource API is authenticated and restricted to read-only resource types", () => {
+  assert.match(workerSource, /\/api\/plugins\/github\/resource/);
+  assert.match(workerSource, /\["repo", "contents", "branches", "commits", "issues", "pulls", "search"\]/);
+  assert.match(workerSource, /https:\/\/api\.github\.com/);
+  assert.match(workerSource, /Authorization: "Bearer " \+ token/);
+  assert.match(workerSource, /AbortSignal\.timeout\(10000\)/);
+  assert.doesNotMatch(workerSource, /api\/plugins\/github\/resource[^\n]*method:\s*"POST"/);
+});
+
+test("GitHub resource API rejects malformed repository identifiers before calling GitHub", async () => {
+  const originalFetch = globalThis.fetch;
+  let githubCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    githubCalls += 1;
+    throw new Error("GitHub must not be called for an invalid repository.");
+  };
+  try {
+    const request = new Request("https://neptune.test/api/plugins/github/resource?kind=contents&repo=evil.example%2Frepo", {
+      headers: { Authorization: "Bearer test-user-token" },
+    });
+    const response = await worker.fetch(request, env);
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.match(body.error, /valid repository/i);
+    assert.equal(githubCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("GitHub resource API requires Neptune authentication", async () => {
+  const response = await worker.fetch(new Request("https://neptune.test/api/plugins/github/resource?kind=branches&repo=owner%2Frepo"), env);
+  assert.equal(response.status, 401);
+});
+
 test("GitHub OAuth uses short-lived state and encrypted per-user tokens", () => {
   assert.match(workerSource, /neptune_oauth_states/);
   assert.match(workerSource, /expires_at > \?/);

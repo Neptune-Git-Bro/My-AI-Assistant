@@ -442,9 +442,13 @@ async function gateGuestChat(request, env) {
 
 async function refundGuestUsage(env, guestKey, windowStartedAt) {
   if (!guestKey || !Number.isFinite(windowStartedAt)) return;
-  await env.NEPTUNE_DB.prepare(
-    "UPDATE neptune_guest_usage SET request_count = max(request_count - 1, 0), updated_at = datetime('now') WHERE guest_key = ? AND window_started_at = ? AND request_count > 0"
-  ).bind(guestKey, windowStartedAt).run();
+  try {
+    await env.NEPTUNE_DB.prepare(
+      "UPDATE neptune_guest_usage SET request_count = max(request_count - 1, 0), updated_at = datetime('now') WHERE guest_key = ? AND window_started_at = ? AND request_count > 0"
+    ).bind(guestKey, windowStartedAt).run();
+  } catch (error) {
+    console.error("Neptune guest quota refund failed:", error);
+  }
 }
 
 async function handleGenerate(request, env) {
@@ -478,7 +482,7 @@ async function handleGenerate(request, env) {
           specialist: ["general","scholar","developer","researcher","creator","analyst","business"].includes(body.specialist)?body.specialist:"general",
           agentMode: body.agentMode===true,
         });
-        if (guestGate && response.status >= 500) {
+        if (guestGate && !response.ok) {
           await refundGuestUsage(env, guestGate.guestKey, guestGate.windowStartedAt);
         }
         return response;

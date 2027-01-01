@@ -512,10 +512,11 @@ test("all literal DOM ID lookups resolve to an element in the page", () => {
 
 test("main inline browser script parses before deployment", async () => {
   const { Script } = await import("node:vm");
-  const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
-    .map((match) => match[1]).filter((source) => source.trim());
-  assert.ok(scripts.length >= 2, "expected the application script");
-  assert.doesNotThrow(() => new Script(scripts[scripts.length - 1]), "application script must be valid JavaScript");
+  const scriptStart = html.lastIndexOf("<script>");
+  const scriptEnd = html.indexOf("</script>", scriptStart);
+  assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "expected the application script");
+  const applicationScript = html.slice(scriptStart + 8, scriptEnd);
+  assert.doesNotThrow(() => new Script(applicationScript), "application script must be valid JavaScript");
 });
 
 test("guest workspace renders before authentication network requests", () => {

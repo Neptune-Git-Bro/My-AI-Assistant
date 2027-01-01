@@ -123,7 +123,7 @@ async function ensureProfile(env, user) {
      VALUES (?, ?, 'free', ?, datetime('now', '+7 days'))`
   ).bind(user.id, user.email || null, CONFIG.START_CREDITS).run();
   return env.NEPTUNE_DB.prepare(
-    "SELECT id, email, tier, credits, credits_reset_at, custom_memory, created_at, updated_at FROM neptune_profiles WHERE id = ?"
+    "SELECT id, email, tier, credits, bonus_points, credits_reset_at, custom_memory, created_at, updated_at FROM neptune_profiles WHERE id = ?"
   ).bind(user.id).first();
 }
 
@@ -134,20 +134,20 @@ async function refreshWeeklyCredits(env, userId) {
      WHERE id = ? AND datetime(credits_reset_at) <= datetime('now')`
   ).bind(CONFIG.WEEKLY_CREDITS, userId).run();
   return env.NEPTUNE_DB.prepare(
-    "SELECT credits FROM neptune_profiles WHERE id = ?"
+    "SELECT credits, bonus_points, credits + bonus_points AS available_points FROM neptune_profiles WHERE id = ?"
   ).bind(userId).first();
 }
 
 async function spendCredits(env, userId, amount) {
   const row = await env.NEPTUNE_DB.prepare(
-    "UPDATE neptune_profiles SET credits = credits - ?, updated_at = datetime('now') WHERE id = ? AND credits >= ? RETURNING credits"
-  ).bind(amount, userId, amount).first();
+    "UPDATE neptune_profiles SET bonus_points = max(bonus_points - ?, 0), credits = credits - max(? - bonus_points, 0), updated_at = datetime('now') WHERE id = ? AND credits + bonus_points >= ? RETURNING credits + bonus_points AS credits"
+  ).bind(amount, amount, userId, amount).first();
   return row ? row.credits : null;
 }
 
 async function refundCredits(env, userId, amount) {
   const row = await env.NEPTUNE_DB.prepare(
-    "UPDATE neptune_profiles SET credits = credits + ?, updated_at = datetime('now') WHERE id = ? RETURNING credits"
+    "UPDATE neptune_profiles SET bonus_points = bonus_points + ?, updated_at = datetime('now') WHERE id = ? RETURNING credits + bonus_points AS credits"
   ).bind(amount, userId).first();
   return row ? row.credits : null;
 }
@@ -178,7 +178,7 @@ async function handlePoints(request, env) {
     "SELECT delta, reason, metadata, created_at FROM neptune_points_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 30"
   ).bind(user.id).all();
   return jsonResponse({
-    points: current ? current.credits : profile.credits,
+    points: current ? current.available_points : (profile.credits + (profile.bonus_points || 0)),
     weeklyAllowance: CONFIG.WEEKLY_CREDITS,
     resetAt: profile.credits_reset_at,
     history: (rows.results || []).map((row) => ({
@@ -368,7 +368,7 @@ async function refundRequestPoints(env, userId, points, requestId) {
 function describeAccess(profile) {
   return {
     signedIn: true,
-    credits: typeof profile.credits === "number" ? profile.credits : 0,
+    credits: typeof profile.available_points === "number" ? profile.available_points : (Number(profile.credits) || 0) + (Number(profile.bonus_points) || 0),
     creditsResetAt: profile.credits_reset_at || null,
     unlimited: false,
     plan: "free",
@@ -397,7 +397,7 @@ async function handleMe(request, env) {
   const currentProfile = await refreshWeeklyCredits(env, user.id);
   if (!currentProfile) return jsonResponse({ signedIn: true, setupError: true, ...publicConfig() }, 500);
   const completeProfile = await ensureProfile(env, user);
-  return jsonResponse(describeAccess({ ...completeProfile, credits: currentProfile.credits }));
+  return jsonResponse(describeAccess({ ...completeProfile, available_points: currentProfile.available_points }));
 }
 
 // ============================================================================
@@ -710,7 +710,7 @@ async function handleGenerate(request, env) {
           const latest = await env.NEPTUNE_DB.prepare("SELECT credits FROM neptune_profiles WHERE id = ?").bind(user.id).first();
           return jsonResponse({
             error: "You do not have enough points for this task. Choose a lighter mode or earn more points.",
-            code: "INSUFFICIENT_POINTS", requiredPoints: points, credits: latest?.credits || 0,
+            code: "INSUFFICIENT_POINTS", requiredPoints: points, credits: latest?.available_points || 0,
           }, 402);
         }
       }
@@ -734,7 +734,7 @@ async function handleGenerate(request, env) {
         if (user) {
           const payload = await response.json().catch(() => ({}));
           const latest = await env.NEPTUNE_DB.prepare("SELECT credits FROM neptune_profiles WHERE id = ?").bind(user.id).first();
-          return jsonResponse({ ...payload, credits: latest?.credits ?? charge?.balance, chargedPoints: response.ok ? charge?.charged || 0 : 0 }, response.status);
+          return jsonResponse({ ...payload, credits: latest?.available_points ?? charge?.balance, chargedPoints: response.ok ? charge?.charged || 0 : 0 }, response.status);
         }
         return response;
       } catch (error) {

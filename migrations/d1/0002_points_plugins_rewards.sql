@@ -1,3 +1,4 @@
+ALTER TABLE neptune_profiles ADD COLUMN bonus_points INTEGER NOT NULL DEFAULT 0 CHECK (bonus_points >= 0);
 -- Points ledger and connected-plugin foundations. Existing profiles and balances are preserved.
 CREATE TABLE IF NOT EXISTS neptune_points_ledger (
   id TEXT PRIMARY KEY NOT NULL,

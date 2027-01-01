@@ -1002,13 +1002,31 @@ async function handleVoice(request, env) {
   const reply = String(parsed.reply || "").trim();
   if (!heard && !reply) return jsonResponse({ noSpeech: true, remaining: gate.remaining });
 
-  const speech = reply ? await synthesize(env, reply, body.voice) : { ok: false, error: "No reply." };
+  let speech = { ok: false, error: "No reply." };
+  if (reply) {
+    try {
+      speech = await synthesize(env, reply, body.voice);
+    } catch (error) {
+      await refundVoiceUsage(env, gate.user.id, gate.usageDate);
+      console.error("Neptune combined voice speech failed:", error);
+      return jsonResponse({
+        heard,
+        reply,
+        audio: null,
+        ttsError: "Neptune voice is temporarily unavailable.",
+        remaining: gate.remaining + 1,
+      });
+    }
+    if (!speech.ok) {
+      await refundVoiceUsage(env, gate.user.id, gate.usageDate);
+    }
+  }
   return jsonResponse({
     heard,
     reply,
     audio: speech.ok ? { data: speech.data, rate: speech.rate } : null,
-    ttsError: speech.ok ? undefined : "Neptune voice is temporarily unavailable.",
-    remaining: gate.remaining,
+    ttsError: speech.ok || !reply ? undefined : "Neptune voice is temporarily unavailable.",
+    remaining: speech.ok || !reply ? gate.remaining : gate.remaining + 1,
   });
 }
 

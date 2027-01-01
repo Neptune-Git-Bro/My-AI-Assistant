@@ -556,6 +556,12 @@ test("sidebar navigation scrolls independently while account controls stay visib
 });
 
 
+test("Points and Rewards show the weekly balance separately from permanent bonus points", () => {
+  assert.match(html, /data\.weeklyPoints/);
+  assert.match(html, /data\.bonusPoints/);
+  assert.match(html, /Bonus points earned through rewards stay in your account when the weekly allowance resets/);
+});
+
 test("Points and Rewards settings explain server-priced code tasks and verified ad rewards", () => {
   assert.match(html, /data-tab="points">Points &amp; Rewards/);
   assert.match(html, /id="pointsBalance"/);

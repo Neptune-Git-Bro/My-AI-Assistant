@@ -156,7 +156,8 @@ async function refundCredits(env, userId, amount) {
 // Server-side metering. Plain chat remains free; coding and higher-compute
 // workflows consume points based on request features, never client-supplied cost.
 function estimateRequestPoints(body) {
-  const codeTask = body.specialist === "developer";
+  const codeIntent = /\b(code|coding|programming|debug|refactor|function|component|api|endpoint|script|website|web app|frontend|backend|repository|github|sql|typescript|javascript|python|node|react|next\.js|html|css|deploy)\b/i.test(String(body.prompt || ""));
+  const codeTask = body.specialist === "developer" || codeIntent;
   const advanced = body.agentMode === true || body.think === true ||
     body.assistantMode === "deep" || body.search === true;
   if (!codeTask && !advanced) return 0;

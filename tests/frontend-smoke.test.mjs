@@ -544,3 +544,12 @@ test("home screen offers four useful working entry points with descriptions", ()
   assert.match(home, /data-action="suggest"/);
   assert.match(home, /sg-copy/);
 });
+
+
+test("sidebar navigation scrolls independently while account controls stay visible", () => {
+  assert.match(html, /class="sidebar-scroll" id="sidebarScroll"/);
+  assert.match(html, /\.sidebar-scroll\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(html, /\.sidebar\s*\{[^}]*height:100dvh;[^}]*overflow:hidden/s);
+  assert.match(html, /\.chat-list\s*\{[^}]*max-height:min\(22dvh, 180px\)/s);
+  assert.match(html, /\.side-foot\s*\{[^}]*flex:0 0 auto/s);
+});

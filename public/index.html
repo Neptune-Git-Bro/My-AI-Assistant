@@ -2420,19 +2420,33 @@
     .sidebar {
       min-height:0;
       height:100dvh;
+      max-height:100dvh;
       overflow:hidden;
     }
     .side-head,.ws-bar,.side-actions,.sidebar-ai-controls,.search,
-    .sidebar > .side-label,.side-foot {
-      flex:0 0 auto;
+    .sidebar > .side-label,.side-foot { flex:0 0 auto; }
+    .sidebar-scroll {
+      flex:1 1 auto;
+      min-height:0;
+      overflow-x:hidden;
+      overflow-y:auto;
+      overscroll-behavior:contain;
+      scrollbar-gutter:stable;
+      scrollbar-width:thin;
+      display:flex;
+      flex-direction:column;
     }
+    .sidebar-scroll > * { flex-shrink:0; }
     .chat-list {
       min-height:0;
-      flex:1 1 0;
+      flex:0 0 auto;
+      max-height:min(22dvh, 180px);
       overflow-x:hidden;
       overflow-y:auto;
       overscroll-behavior:contain;
     }
+    .sidebar-scroll::-webkit-scrollbar,.chat-list::-webkit-scrollbar { width:6px; }
+    .sidebar-scroll::-webkit-scrollbar-thumb,.chat-list::-webkit-scrollbar-thumb { background:var(--line-2); border-radius:999px; }
     .pinned-list:empty { display:none; }
     .side-foot {
       padding-bottom:max(12px, env(safe-area-inset-bottom));
@@ -2664,6 +2678,7 @@
       <div class="brand"><img class="logo" src="/neptune-logo.png" alt="Neptune">Neptune</div>
       <button class="icon-btn" data-action="sidebar" data-open="0" aria-label="Close menu"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
+    <div class="sidebar-scroll" id="sidebarScroll">
     <div class="ws-bar">
       <button class="ws-pill" data-action="open-modal" data-id="workspaceModal" title="Switch or customize workspace">
         <span class="ws-left"><i class="ws-dot"></i><span id="activeWsName">General Workspace</span></span>
@@ -2686,6 +2701,7 @@
     <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="chatSearch" type="text" placeholder="Search chats" aria-label="Search chats" /></div>
     <div class="side-label">Pinned chats</div><div class="chat-list pinned-list" id="pinnedChatList"></div>
     <div class="side-label">Recent chats</div><div class="chat-list" id="chatList"></div>
+    </div>
     <div class="side-foot">
       <div class="theme-sw" role="group" aria-label="Theme">
         <button class="theme-btn" data-action="theme" data-pref="light"><svg class="i"><use href="#i-sun"/></svg>Light</button>

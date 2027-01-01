@@ -2903,6 +2903,7 @@
           <button type="button" class="btn btn-primary" id="githubConnectBtn" style="width:auto;padding:8px 12px" data-action="connect-github">Connect</button>
         </div>
         <div id="githubRepos" class="mem-list" style="margin-top:12px"><div class="hint">Connect GitHub to see your repositories.</div></div>
+        <div id="githubRepoBrowser" hidden style="margin-top:14px"><div class="hint">Choose a repository to browse its files, branches and activity.</div></div>
       </div>
     </div>
     <div class="set-pane" data-pane="voice" hidden>
@@ -4332,6 +4333,69 @@
     if($("settingsResponseMode"))$("settingsResponseMode").value=assistantMode;if($("settingsSpecialistMode"))$("settingsSpecialistMode").value=specialistMode;
     if($("agentToggle"))$("agentToggle").setAttribute("aria-pressed",agentMode?"true":"false");if($("settingsAgentToggle"))$("settingsAgentToggle").classList.toggle("on",agentMode);
   }
+  let githubBrowserRepo = "";
+  let githubBrowserPath = "";
+  async function loadGitHubResourceView(kind, repo = githubBrowserRepo, path = "") {
+    const panel = $("githubRepoBrowser");
+    if (!panel || !repo) return;
+    githubBrowserRepo = repo;
+    githubBrowserPath = path;
+    panel.hidden = false;
+    panel.replaceChildren();
+    const heading = document.createElement("div"); heading.className = "mem-item";
+    const title = document.createElement("b"); title.textContent = repo + (path ? " / " + path : "");
+    const close = document.createElement("button"); close.type = "button"; close.className = "link"; close.textContent = "Close";
+    close.addEventListener("click", () => { panel.hidden = true; panel.replaceChildren(); });
+    heading.append(title, close); panel.appendChild(heading);
+    const tabs = document.createElement("div"); tabs.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin:8px 0";
+    [["contents","Files"],["branches","Branches"],["commits","Commits"],["issues","Issues"],["pulls","Pull requests"]].forEach(([value,label]) => {
+      const tab = document.createElement("button"); tab.type = "button"; tab.className = "btn btn-quiet"; tab.style.cssText = "width:auto;padding:7px 10px;font-size:12.5px";
+      tab.textContent = label; tab.dataset.action = "github-resource"; tab.dataset.kind = value; tab.dataset.repo = repo; tabs.appendChild(tab);
+    });
+    panel.appendChild(tabs);
+    const content = document.createElement("div"); content.className = "mem-list"; content.style.maxHeight = "320px"; content.textContent = "Loading " + kind + "..."; panel.appendChild(content);
+    try {
+      const params = new URLSearchParams({ kind, repo });
+      if (kind === "contents" && path) params.set("path", path);
+      const response = await api("/api/plugins/github/resource?" + params.toString());
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "GitHub resource could not be loaded.");
+      content.replaceChildren();
+      if (kind === "contents" && Array.isArray(data.items)) {
+        if (path) {
+          const back = document.createElement("button"); back.type = "button"; back.className = "mem-item"; back.textContent = "← Back"; back.dataset.action = "github-resource"; back.dataset.kind = "contents"; back.dataset.repo = repo; back.dataset.path = path.split("/").slice(0,-1).join("/"); content.appendChild(back);
+        }
+        data.items.forEach((entry) => {
+          const item = document.createElement("button"); item.type = "button"; item.className = "mem-item";
+          item.style.textAlign = "left"; item.textContent = (entry.type === "dir" ? "Folder  " : "File  ") + entry.name;
+          item.dataset.action = "github-resource"; item.dataset.kind = "contents"; item.dataset.repo = repo; item.dataset.path = entry.path;
+          content.appendChild(item);
+        });
+        if (!data.items.length) content.textContent = "This folder is empty.";
+      } else if (kind === "contents" && data.file) {
+        const back = document.createElement("button"); back.type = "button"; back.className = "mem-item"; back.textContent = "← Back to folder"; back.dataset.action = "github-resource"; back.dataset.kind = "contents"; back.dataset.repo = repo; back.dataset.path = path.split("/").slice(0,-1).join("/"); content.appendChild(back);
+        const pre = document.createElement("pre"); pre.textContent = data.file.text; pre.style.cssText = "white-space:pre;overflow:auto;max-height:300px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--field);font:12px/1.5 ui-monospace,monospace";
+        content.appendChild(pre);
+        if (data.file.truncated) { const note = document.createElement("div"); note.className = "hint"; note.textContent = "Preview limited to the first 100 KB."; content.appendChild(note); }
+      } else {
+        const items = Array.isArray(data.items) ? data.items : [];
+        items.forEach((entry) => {
+          const item = document.createElement("div"); item.className = "mem-item";
+          const label = document.createElement("span");
+          if (kind === "branches") label.textContent = entry.name;
+          else if (kind === "commits") label.textContent = (entry.sha || "").slice(0,7) + " · " + (entry.message || "").split("\n")[0];
+          else label.textContent = "#" + entry.number + " · " + entry.title + " · " + entry.state;
+          if (entry.url) { const link = document.createElement("a"); link.href = entry.url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "Open"; item.append(label, link); }
+          else item.appendChild(label);
+          content.appendChild(item);
+        });
+        if (!items.length) content.textContent = "No " + kind + " found.";
+      }
+    } catch (error) {
+      content.textContent = error.message || "GitHub resource could not be loaded.";
+    }
+  }
+
   async function loadPlugins() {
     const status = $("githubStatus");
     const button = $("githubConnectBtn");
@@ -4366,8 +4430,9 @@
       (reposData.repositories || []).forEach((repo) => {
         const item = document.createElement("div"); item.className = "mem-item";
         const name = document.createElement("span"); name.textContent = repo.fullName + (repo.private ? " · Private" : " · Public");
+        const browse = document.createElement("button"); browse.type = "button"; browse.className = "link"; browse.textContent = "Browse"; browse.dataset.action = "github-resource"; browse.dataset.kind = "contents"; browse.dataset.repo = repo.fullName;
         const link = document.createElement("a"); link.href = repo.url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "Open";
-        item.append(name, link); list.appendChild(item);
+        item.append(name, browse, link); list.appendChild(item);
       });
       if (!reposData.repositories || !reposData.repositories.length) list.textContent = "No repositories were returned by GitHub.";
     } catch (error) {
@@ -5137,6 +5202,7 @@
     "refresh-points": loadPoints,
     "connect-github": connectGitHub,
     "disconnect-github": disconnectGitHub,
+    "github-resource": (el) => loadGitHubResourceView(el.dataset.kind || "contents", el.dataset.repo || githubBrowserRepo, el.dataset.path || ""),
     "toggle-memory": () => {
       memoryEnabled = !memoryEnabled;
       accountSet("neptune_memory_on", memoryEnabled ? "1" : "0");

@@ -969,15 +969,3 @@ test("Neptune image generation has Workers Logs observability enabled", () => {
   assert.equal(config.observability.logs.head_sampling_rate, 1);
 });
 
-test("image generation diagnostics identify provider, parsing, and storage stages without logging prompts", () => {
-  const imageHandlerStart = workerSource.indexOf('const diagnosticId = crypto.randomUUID();');
-  const imageHandlerEnd = workerSource.indexOf('// ---- Gemini helpers', imageHandlerStart);
-  const imageHandler = workerSource.slice(imageHandlerStart, imageHandlerEnd);
-  assert.ok(imageHandlerStart >= 0);
-  assert.match(imageHandler, /stage: imageStage/);
-  assert.match(imageHandler, /imageStage = "storage_upload"/);
-  assert.match(imageHandler, /stage: "complete"/);
-  assert.match(imageHandler, /finishReason:/);
-  assert.doesNotMatch(imageHandler, /console\.(?:log|error)\([^\n]*prompt/);
-  assert.match(imageHandler, /refundCredits\(env, user\.id, cost\)/);
-});

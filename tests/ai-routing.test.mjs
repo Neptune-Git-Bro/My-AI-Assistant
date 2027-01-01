@@ -856,3 +856,90 @@ test("failed guest chat refunds the reserved D1 guest request", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("cloud chat reads are scoped to the verified account ID", async () => {
+  let selectSql = "";
+  let selectBindings = [];
+  const db = mockD1({
+    all(sql, values) {
+      selectSql = sql;
+      selectBindings = values;
+      return { results: [{
+        chat_id: "private-chat",
+        title: "Private conversation",
+        messages: JSON.stringify([{ role: "user", text: "Private message" }]),
+      }] };
+    },
+  });
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    throw new Error("Unexpected request: " + String(url));
+  };
+  try {
+    const response = await worker.fetch(new Request("https://neptune.test/api/chats", {
+      headers: { Authorization: "Bearer test-user-token" },
+    }), { ...env, NEPTUNE_DB: db });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.match(selectSql, /FROM neptune_chats WHERE user_id = \?/);
+    assert.deepEqual(selectBindings, ["test-user-id"]);
+    assert.equal(body.chats[0].messages[0].text, "Private message");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("private Neptune endpoints reject invalid bearer tokens instead of treating them as guests", async () => {
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return json({ message: "Invalid token" }, 401);
+    throw new Error("Private endpoints must reject before touching storage");
+  };
+  try {
+    const paths = [
+      new Request("https://neptune.test/api/chats", { headers: { Authorization: "Bearer invalid-token" } }),
+      new Request("https://neptune.test/api/memory", { headers: { Authorization: "Bearer invalid-token" } }),
+      new Request("https://neptune.test/api/media-url", {
+        method: "POST",
+        headers: { Authorization: "Bearer invalid-token", "Content-Type": "application/json" },
+        body: JSON.stringify({ path: "test-user-id/private.png" }),
+      }),
+      new Request("https://neptune.test/api/account/delete", {
+        method: "POST",
+        headers: { Authorization: "Bearer invalid-token" },
+      }),
+    ];
+    for (const request of paths) {
+      const response = await worker.fetch(request, { ...env, NEPTUNE_DB: mockD1() });
+      assert.equal(response.status, 401, new URL(request.url).pathname);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("media URL signing rejects traversal-like and cross-account paths before storage access", async () => {
+  let storageCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    if (String(url).includes("/storage/")) storageCalls += 1;
+    throw new Error("Invalid media path must not reach storage");
+  };
+  try {
+    for (const path of [
+      "another-user/private.png",
+      "test-user-id/../another-user/private.png",
+      "test-user-id/folder/../../another-user/private.png",
+    ]) {
+      const response = await worker.fetch(new Request("https://neptune.test/api/media-url", {
+        method: "POST",
+        headers: { Authorization: "Bearer test-user-token", "Content-Type": "application/json" },
+        body: JSON.stringify({ path }),
+      }), env);
+      assert.equal(response.status, 403, path);
+    }
+    assert.equal(storageCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

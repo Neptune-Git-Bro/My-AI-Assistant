@@ -1040,7 +1040,7 @@ test("image generation diagnostics identify provider, parsing, and storage stage
   const imageHandler = workerSource.slice(imageHandlerStart, imageHandlerEnd);
   assert.ok(imageHandlerStart >= 0);
   assert.match(imageHandler, /stage: imageStage/);
-  assert.match(imageHandler, /stage: "storage_upload"/);
+  assert.match(imageHandler, /imageStage = "storage_upload"/);
   assert.match(imageHandler, /stage: "complete"/);
   assert.match(imageHandler, /finishReason:/);
   assert.doesNotMatch(imageHandler, /console\.(?:log|error)\([^\n]*prompt/);

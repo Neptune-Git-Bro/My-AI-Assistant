@@ -799,7 +799,7 @@ async function handleGenerate(request, env) {
         const points = estimateRequestPoints(body);
         charge = await chargeRequestPoints(env, user.id, points, requestId);
         if (!charge) {
-          const latest = await env.NEPTUNE_DB.prepare("SELECT credits FROM neptune_profiles WHERE id = ?").bind(user.id).first();
+          const latest = await env.NEPTUNE_DB.prepare("SELECT credits + bonus_points AS available_points FROM neptune_profiles WHERE id = ?").bind(user.id).first();
           return jsonResponse({
             error: "You do not have enough points for this task. Choose a lighter mode or earn more points.",
             code: "INSUFFICIENT_POINTS", requiredPoints: points, credits: latest?.available_points || 0,
@@ -825,7 +825,7 @@ async function handleGenerate(request, env) {
         }
         if (user) {
           const payload = await response.json().catch(() => ({}));
-          const latest = await env.NEPTUNE_DB.prepare("SELECT credits FROM neptune_profiles WHERE id = ?").bind(user.id).first();
+          const latest = await env.NEPTUNE_DB.prepare("SELECT credits + bonus_points AS available_points FROM neptune_profiles WHERE id = ?").bind(user.id).first();
           return jsonResponse({ ...payload, credits: latest?.available_points ?? charge?.balance, chargedPoints: response.ok ? charge?.charged || 0 : 0 }, response.status);
         }
         return response;

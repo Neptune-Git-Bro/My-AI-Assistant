@@ -806,3 +806,53 @@ test("failed text-to-speech refunds the daily voice allowance", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("failed guest chat refunds the reserved D1 guest request", async () => {
+  const runCalls = [];
+  const windowStartedAt = 1790000000;
+  const db = {
+    prepare(sql) {
+      const statement = {
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (sql.includes("INSERT INTO neptune_guest_usage")) {
+            return { request_count: 1, window_started_at: windowStartedAt };
+          }
+          return null;
+        },
+        async run() { runCalls.push({ sql, values: this.values }); return { success: true }; },
+      };
+      return statement;
+    },
+  };
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("generativelanguage.googleapis.com")) {
+      return json({ error: { message: "Provider temporarily unavailable" } }, 503);
+    }
+    throw new Error("Guest chat must not call Supabase Auth: " + String(url));
+  };
+  try {
+    const response = await worker.fetch(new Request("https://neptune.test/api/generate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": "203.0.113.25",
+      },
+      body: JSON.stringify({ mode: "chat", prompt: "Say hello", history: [] }),
+    }), {
+      ...env,
+      OPENAI_API_KEY: undefined,
+      SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
+      NEPTUNE_DB: db,
+    });
+    assert.equal(response.status, 502);
+    const refund = runCalls.find((call) => call.sql.includes("UPDATE neptune_guest_usage"));
+    assert.ok(refund, "failed guest chat must refund its reserved request");
+    assert.equal(refund.values[1], windowStartedAt);
+    assert.match(refund.sql, /WHERE guest_key = \? AND window_started_at = \?/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

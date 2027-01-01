@@ -3160,11 +3160,11 @@
     } else {
       const lowest = Math.min.apply(null, Object.values(me.costs));
       if (me.credits < lowest) cls += " low";
-      html = icon("coin") + "<span>" + me.credits + (me.credits === 1 ? " credit" : " credits") + "</span>";
+      html = icon("coin") + "<span>" + me.credits + (me.credits === 1 ? " point" : " points") + "</span>";
     }
     pill.className = cls;
     const accessLabel = me.signedIn
-      ? me.credits + (me.credits === 1 ? " credit remaining." : " credits remaining.") + " Open plans and account options."
+      ? me.credits + (me.credits === 1 ? " point remaining." : " points remaining.") + " Open plans and account options."
       : "Guest access. Chats are temporary and are not saved. Sign in to save chat history.";
     pill.setAttribute("aria-label", accessLabel);
     pill.title = accessLabel;
@@ -3194,7 +3194,7 @@
     $("avatar").parentElement.parentElement.classList.toggle("signed-in", !!user);
     $("accName").textContent = name;
     $("accBtn").textContent = user ? "Sign out" : "Sign in";
-    let sub = user ? me.credits + (me.credits === 1 ? " credit" : " credits") : "Temporary chat";
+    let sub = user ? me.credits + (me.credits === 1 ? " point" : " points") : "Temporary chat";
     $("accSub").textContent = sub;
     if ($("settingsAvatar")) $("settingsAvatar").textContent = name.charAt(0).toUpperCase();
     if ($("settingsAccountName")) $("settingsAccountName").textContent = name;
@@ -3204,11 +3204,11 @@
   }
 
   // ==========================================================================
-  // FREE WEEKLY CREDITS
+  // WEEKLY POINT ALLOWANCE
   // ==========================================================================
   function renderUpgrade() {
     const costs = Object.keys(me.costs).filter((k) => k === "image").map((k) =>
-      "<li><span>" + LABEL[k] + "</span><b>" + me.costs[k] + (me.costs[k] === 1 ? " credit" : " credits") + "</b></li>"
+      "<li><span>" + LABEL[k] + "</span><b>" + me.costs[k] + (me.costs[k] === 1 ? " point" : " points") + "</b></li>"
     ).join("");
     const allowance = me.weeklyCredits || me.startCredits || 15;
     const status = me.signedIn

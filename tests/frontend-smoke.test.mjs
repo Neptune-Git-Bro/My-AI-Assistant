@@ -284,10 +284,15 @@ test("guest chats are memory-only and guests are not shown account credits or hi
 });
 
 test("unavailable media actions are not advertised on the home screen", () => {
-  assert.doesNotMatch(html, /Create videos<\/b>/);
-  assert.doesNotMatch(html, /Create music<\/b>/);
-  assert.doesNotMatch(html, /Create GIFs<\/b>/);
-  assert.match(html, /const ready = \["voice", "image", "write"\]\.includes\(kind\)/);
+  const start = html.indexOf("function homeHtml()");
+  const end = html.indexOf("function suggest(", start);
+  assert.ok(start >= 0 && end > start);
+  const home = html.slice(start, end);
+  assert.doesNotMatch(home, /Create videos|Create music|Create GIFs/i);
+  assert.match(html, /data-action="create" data-mode="image"/);
+  assert.match(html, /Create videos<\/b><small>Media provider setup required<\/small>/);
+  assert.match(html, /Create music<\/b><small>Media provider setup required<\/small>/);
+  assert.match(html, /Create GIFs<\/b><small>Media provider setup required<\/small>/);
 });
 
 test("web search and attachment controls are connected to chat request handling", () => {

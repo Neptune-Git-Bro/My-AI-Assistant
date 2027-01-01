@@ -2292,7 +2292,6 @@
         <button class="plan-pill" id="planPill" data-action="open-upgrade"></button>
         <button class="icon-btn" data-action="new-chat" aria-label="New chat"><svg class="i"><use href="#i-newchat"/></svg></button>
       </div>
-      </div>
     </header>
 
     <section class="feed" id="feed" role="region" aria-label="Conversation" aria-live="off"></section>
@@ -3384,18 +3383,12 @@
   function homeHtml() {
     const name = firstName();
     const hello = name ? "Hi " + escapeHtml(name) + ", let\u2019s get into it" : "Hi, let\u2019s get into it";
-    const row = (ico, label, kind) => {
-      const ready = ["voice", "image", "write"].includes(kind);
-      const suffix = ready ? ' data-action="suggest" data-kind="' + kind + '"' : ' disabled title="Media provider setup required"';
-      return '<button class="sg"' + suffix + '>' + icon(ico) + "<span>" + label + (ready ? "" : " · Setup required") + "</span></button>";
-    };
+    const row = (ico, label, kind) =>
+      '<button class="sg" data-action="suggest" data-kind="' + kind + '">' + icon(ico) + "<span>" + label + "</span></button>";
     return '<div class="home"><div class="home-top"><svg class="logo"><use href="#logo"/></svg><div class="home-kicker">' + icon("sparkles") + ' YOUR CREATIVE WORKSPACE</div><h1>' + hello + "</h1><p class=\"home-subtitle\">Think clearly. Create boldly. Bring your ideas to life with Neptune.</p></div>" +
       '<div class="suggest">' +
       row("headphones", "Start a voice chat", "voice") +
       row("gallery", "Create an image", "image") +
-      row("music", "Compose a track", "music") +
-      row("video", "Create a video", "video") +
-      row("gif", "Make an animated GIF", "gif") +
       row("pencil", "Write or edit", "write") +
       "</div></div>";
   }

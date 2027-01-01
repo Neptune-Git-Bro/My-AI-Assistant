@@ -481,3 +481,30 @@ test("cloud chat sync removes local thumbnail payloads and bounds request batche
   assert.match(sync, /for \(const chunk of batches\)/);
   assert.match(sync, /One very large chat could not be synced/);
 });
+
+
+test("every static frontend action has a registered handler", () => {
+  const start = html.indexOf("const actions = {");
+  const end = html.indexOf("\\n  };", start);
+  assert.ok(start >= 0 && end > start);
+  const actionBlock = html.slice(start, end);
+  const handlers = new Set([...actionBlock.matchAll(/^\\s*(?:"([^"]+)"|([a-zA-Z0-9_-]+))\\s*:/gm)].map((match) => match[1] || match[2]));
+  const referenced = new Set([...html.matchAll(/data-action="([^"]+)"/g)].map((match) => match[1]).filter((value) => !value.includes(" + ")));
+  for (const action of referenced) assert.ok(handlers.has(action), "missing action handler: " + action);
+  assert.ok(handlers.has("clear-mode"), "generated chip actions must have a handler");
+});
+
+test("every sign-in form has a matching submit handler", () => {
+  const start = html.indexOf("const forms = {");
+  const end = html.indexOf("\\n  };", start);
+  assert.ok(start >= 0 && end > start);
+  const formBlock = html.slice(start, end);
+  const names = new Set([...html.matchAll(/<form\\b[^>]*data-form="([^"]+)"/g)].map((match) => match[1]));
+  for (const name of names) assert.match(formBlock, new RegExp("async\\\\s+" + name + "\\\\(form\\\\)"));
+});
+
+test("all literal DOM ID lookups resolve to an element in the page", () => {
+  const ids = new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map((match) => match[1]));
+  const references = new Set([...html.matchAll(/\\$\\("([^"]+)"\\)/g)].map((match) => match[1]));
+  for (const id of references) assert.ok(ids.has(id), "missing DOM element ID: " + id);
+});

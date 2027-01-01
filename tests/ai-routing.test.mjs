@@ -995,3 +995,12 @@ test("plugin token secrets are required and never returned by the plugin catalog
   assert.match(workerSource, /githubOAuthConfigured/);
   assert.doesNotMatch(workerSource, /encrypted_access_token:\s*connection/);
 });
+
+
+test("earned bonus points are kept separate from the weekly allowance", () => {
+  assert.match(workerSource, /bonus_points INTEGER NOT NULL DEFAULT 0/);
+  assert.match(workerSource, /bonus_points = max\(bonus_points - \?, 0\)/);
+  assert.match(workerSource, /credits = credits - max\(\? - bonus_points, 0\)/);
+  assert.match(workerSource, /bonus_points = bonus_points \+ \?/);
+  assert.match(workerSource, /SET credits = \?, credits_reset_at = datetime/);
+});

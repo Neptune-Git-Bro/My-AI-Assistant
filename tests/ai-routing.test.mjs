@@ -969,3 +969,28 @@ test("Neptune image generation has Workers Logs observability enabled", () => {
   assert.equal(config.observability.logs.head_sampling_rate, 1);
 });
 
+
+
+test("coding and high-compute requests use server-side point metering with refunds", () => {
+  assert.match(workerSource, /function estimateRequestPoints\(body\)/);
+  assert.match(workerSource, /const codeTask = body\.specialist === "developer"/);
+  assert.match(workerSource, /return Math\.min\(5, points\)/);
+  assert.match(workerSource, /INSUFFICIENT_POINTS/);
+  assert.match(workerSource, /refundRequestPoints\(env, user\.id, charge\.charged, requestId\)/);
+  assert.match(workerSource, /neptune_points_ledger/);
+});
+
+test("GitHub OAuth uses short-lived state and encrypted per-user tokens", () => {
+  assert.match(workerSource, /neptune_oauth_states/);
+  assert.match(workerSource, /expires_at > \?/);
+  assert.match(workerSource, /crypto\.subtle\.encrypt\(\{ name: "AES-GCM"/);
+  assert.match(workerSource, /crypto\.subtle\.decrypt\(\{ name: "AES-GCM"/);
+  assert.match(workerSource, /WHERE user_id = \? AND provider = 'github'/);
+  assert.match(workerSource, /api\.github\.com\/user\/repos/);
+});
+
+test("plugin token secrets are required and never returned by the plugin catalog", () => {
+  assert.match(workerSource, /PLUGIN_TOKEN_ENCRYPTION_KEY/);
+  assert.match(workerSource, /githubOAuthConfigured/);
+  assert.doesNotMatch(workerSource, /encrypted_access_token:\s*connection/);
+});

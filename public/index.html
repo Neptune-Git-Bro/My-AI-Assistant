@@ -5265,9 +5265,8 @@
     // Keep the interface responsive while account and cloud data load.
     refreshMe();
     if (session && session.user) {
-      const userId = session.user.id;
-      await loadCloudChats(userId);
-      await loadCloudMemory(userId);
+      await loadCloudChats(session.user.id);
+      await loadCloudMemory(session.user.id);
     }
 
     // The independent splash deadline above is not tied to auth or network completion.

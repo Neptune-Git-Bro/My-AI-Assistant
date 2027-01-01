@@ -134,7 +134,7 @@ async function refreshWeeklyCredits(env, userId) {
      WHERE id = ? AND datetime(credits_reset_at) <= datetime('now')`
   ).bind(CONFIG.WEEKLY_CREDITS, userId).run();
   return env.NEPTUNE_DB.prepare(
-    "SELECT credits, bonus_points, credits + bonus_points AS available_points FROM neptune_profiles WHERE id = ?"
+    "SELECT credits, bonus_points, credits + bonus_points AS available_points, credits_reset_at FROM neptune_profiles WHERE id = ?"
   ).bind(userId).first();
 }
 
@@ -180,7 +180,7 @@ async function handlePoints(request, env) {
   return jsonResponse({
     points: current ? current.available_points : (profile.credits + (profile.bonus_points || 0)),
     weeklyAllowance: CONFIG.WEEKLY_CREDITS,
-    resetAt: profile.credits_reset_at,
+    resetAt: current?.credits_reset_at || profile.credits_reset_at,
     history: (rows.results || []).map((row) => ({
       delta: row.delta, reason: row.reason, createdAt: row.created_at,
       metadata: (() => { try { return JSON.parse(row.metadata || "{}"); } catch { return {}; } })(),

@@ -3885,7 +3885,7 @@
     return '<div class="home"><div class="home-top"><img class="logo" src="/neptune-logo.png" alt="Neptune"><p class="home-eyebrow">NEPTUNE AI</p><h1>' + hello + '</h1><p class="home-subtitle">Ask a question, explore an idea, or get something done.</p></div>' +
       '<div class="home-section"><div class="home-section-title">Get started</div><div class="suggest">' +
       card("chat", "Start a conversation", "Ask anything and work through it.", "chat") +
-      card("headphones", "Talk to Neptune", "Have a hands-free voice chat.", "voice") +
+      card("headphones", "Start a voice chat", "Have a hands-free voice chat.", "voice") +
       card("gallery", "Create an image", "Turn a description into an image.", "image") +
       card("pencil", "Write or edit", "Draft, improve, or rewrite text.", "write") +
       '</div></div></div>';
@@ -5266,8 +5266,8 @@
     refreshMe();
     if (session && session.user) {
       const userId = session.user.id;
-      loadCloudChats(userId);
-      loadCloudMemory(userId);
+      await loadCloudChats(userId);
+      await loadCloudMemory(userId);
     }
 
     // The independent splash deadline above is not tied to auth or network completion.

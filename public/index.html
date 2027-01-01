@@ -4454,8 +4454,10 @@
     if (!confirm("Disconnect GitHub from Neptune AI?")) return;
     try {
       const response = await api("/api/plugins/github/disconnect", { method: "POST", body: "{}" });
-      if (!response.ok) throw new Error("GitHub could not be disconnected.");
-      toast("GitHub disconnected.", "ok"); loadPlugins();
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "GitHub could not be disconnected.");
+      toast(data.githubAccessRevoked ? "GitHub disconnected and access revoked." : "GitHub disconnected from Neptune. Remove Neptune AI from GitHub settings to revoke its access.", data.githubAccessRevoked ? "ok" : "");
+      loadPlugins();
     } catch (error) { toast(error.message || "Could not disconnect GitHub.", "error"); }
   }
 
@@ -4576,7 +4578,7 @@
       await signOut();
       closeModal("settingsModal");
       renderWorkspaces(); renderChatList(); renderMessages(); renderGallery();
-      toast("Neptune AI data deleted. Your shared login and Neptune Wallet are safe.");
+      toast("Neptune AI data deleted. Your shared login and Neptune Wallet are safe." + (data.githubConnected && !data.githubAccessRevoked ? " Remove Neptune AI from GitHub settings to revoke its access." : ""));
     } catch (err) {
       toast("Could not complete Neptune AI data deletion. Please try again.", "error");
     } finally {

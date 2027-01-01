@@ -432,7 +432,7 @@ test("image generation spends one D1 credit only after a successful private uplo
     if (value.includes("/auth/v1/user")) return authResponse();
     if (value.includes("generativelanguage.googleapis.com")) {
       const requestBody = JSON.parse(options.body);
-      assert.match(value, /models\/gemini-nano-banana-2\.1:generateContent/);
+      assert.match(value, /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-nano-banana-2\.1:generateContent/);
       assert.deepEqual(requestBody.generationConfig.responseModalities, ["TEXT", "IMAGE"]);
       assert.deepEqual(requestBody.generationConfig.imageConfig, { aspectRatio: "1:1", imageSize: "1K" });
       return json({ candidates: [{ content: { parts: [

@@ -152,7 +152,7 @@ test("new Neptune brand image is used consistently and the generic sparkle copy 
   assert.match(html, /<link rel="icon" type="image\/png" href="\/neptune-logo\.png"/);
   assert.ok((html.match(/src="\/neptune-logo\.png"/g) || []).length >= 8);
   assert.doesNotMatch(html, /YOUR CREATIVE WORKSPACE|icon\("sparkles"\)/);
-  assert.match(html, /What would you like to work on today\?/);
+  assert.match(html, /Ask a question, explore an idea, or get something done\./);
 });
 
 test("sidebar keeps its account controls visible while chat lists scroll", () => {
@@ -508,4 +508,39 @@ test("all literal DOM ID lookups resolve to an element in the page", () => {
   const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
   const references = new Set([...html.matchAll(/\$\("([^"]+)"\)/g)].map((match) => match[1]));
   for (const id of references) assert.ok(ids.has(id), "missing DOM element ID: " + id);
+});
+
+test("main inline browser script parses before deployment", async () => {
+  const { Script } = await import("node:vm");
+  const scriptStart = html.lastIndexOf("<script>");
+  const scriptEnd = html.indexOf("</script>", scriptStart);
+  assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "expected the application script");
+  const applicationScript = html.slice(scriptStart + 8, scriptEnd);
+  try {
+    new Script(applicationScript);
+  } catch (error) {
+    assert.fail("Application JavaScript parse error: " + error.stack);
+  }
+});
+
+test("guest workspace renders before authentication network requests", () => {
+  const start = html.indexOf("async function boot()");
+  const end = html.indexOf("boot().catch", start);
+  const boot = html.slice(start, end);
+  const initialRender = boot.indexOf("renderWorkspaces(); renderChatList(); renderMessages();");
+  const authRequest = boot.indexOf("sb.auth.getSession()");
+  assert.ok(initialRender >= 0 && authRequest > initialRender, "initial UI must render before auth lookup");
+  assert.ok(boot.includes("Promise.race(["));
+  assert.ok(boot.includes("sleep(8000)"));
+});
+
+test("home screen offers four useful working entry points with descriptions", () => {
+  const start = html.indexOf("function homeHtml()");
+  const end = html.indexOf("function messageHtml", start);
+  const home = html.slice(start, end);
+  for (const label of ["Start a conversation", "Start a voice chat", "Create an image", "Write or edit"]) {
+    assert.ok(home.includes(label), "missing home action: " + label);
+  }
+  assert.match(home, /data-action="suggest"/);
+  assert.match(home, /sg-copy/);
 });

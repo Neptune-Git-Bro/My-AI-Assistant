@@ -699,7 +699,7 @@ async function handleGenerate(request, env) {
       if (guestGate instanceof Response) return guestGate;
       const auth = guestGate ? null : await checkUser(request, env);
       const user = auth?.user || null;
-      const requestId = crypto.randomUUID();
+      const requestId = globalThis.crypto?.randomUUID?.() || ("req_" + Date.now().toString(36) + Math.random().toString(36).slice(2));
       let charge = null;
       if (user) {
         const profile = await ensureProfile(env, user);
@@ -749,6 +749,7 @@ async function handleGenerate(request, env) {
       code: "MEDIA_GENERATION_DISABLED",
     }, 410);
   } catch (err) {
+    console.error("Neptune generation route failed:", err);
     return jsonResponse({ error: err.message || "Unexpected server error." }, 500);
   }
 }

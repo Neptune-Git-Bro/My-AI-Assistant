@@ -516,7 +516,11 @@ test("main inline browser script parses before deployment", async () => {
   const scriptEnd = html.indexOf("</script>", scriptStart);
   assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "expected the application script");
   const applicationScript = html.slice(scriptStart + 8, scriptEnd);
-  assert.doesNotThrow(() => new Script(applicationScript), "application script must be valid JavaScript");
+  try {
+    new Script(applicationScript);
+  } catch (error) {
+    assert.fail("Application JavaScript parse error: " + error.stack);
+  }
 });
 
 test("guest workspace renders before authentication network requests", () => {

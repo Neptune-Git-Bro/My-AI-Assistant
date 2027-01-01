@@ -283,10 +283,10 @@ test("guest chats are memory-only and guests are not shown account credits or hi
   assert.match(html, /const pinnedEl=\$\("pinnedChatList"\);[\s\S]*?if\(!session\|\|!session\.user\)/);
 });
 
-test("unavailable media cards are disabled instead of advertising broken actions", () => {
-  assert.match(html, /Create videos<\/b><small>Media provider setup required<\/small>/);
-  assert.match(html, /Create music<\/b><small>Media provider setup required<\/small>/);
-  assert.match(html, /Create GIFs<\/b><small>Media provider setup required<\/small>/);
+test("unavailable media actions are not advertised on the home screen", () => {
+  assert.doesNotMatch(html, /Create videos<\/b>/);
+  assert.doesNotMatch(html, /Create music<\/b>/);
+  assert.doesNotMatch(html, /Create GIFs<\/b>/);
   assert.match(html, /const ready = \["voice", "image", "write"\]\.includes\(kind\)/);
 });
 
@@ -309,9 +309,12 @@ test("legacy persistent guest data is cleared when entering guest mode", () => {
   assert.match(html, /if \(!activeStorageUserId \|\| activeStorageUserId === "guest"\) return/);
 });
 
-test("Neptune exposes response modes, specialist roles and Agent Mode controls", () => {
-  for (const id of ["responseMode","specialistMode","agentToggle","settingsResponseMode","settingsSpecialistMode","settingsAgentToggle"]) assert.match(html, new RegExp('id="' + id + '"'));
+test("Neptune keeps response modes, specialist roles and Agent Mode inside Settings", () => {
+  for (const id of ["settingsResponseMode","settingsSpecialistMode","settingsAgentToggle"]) assert.match(html, new RegExp('id="' + id + '"'));
+  for (const id of ["responseMode","specialistMode","agentToggle"]) assert.doesNotMatch(html, new RegExp('id="' + id + '"'));
   for (const value of ["automatic","quick","balanced","deep","scholar","developer","researcher","creator","analyst","business"]) assert.match(html, new RegExp('value="' + value + '"'));
+  assert.match(html, /if \(responseModeControl\) responseModeControl\.addEventListener/);
+  assert.match(html, /if \(specialistModeControl\) specialistModeControl\.addEventListener/);
 });
 test("Neptune supports pinned chats", () => {
   assert.match(html, /id="pinnedChatList"/);

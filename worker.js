@@ -42,7 +42,7 @@ export default {
     if (path === "/api/me" && request.method === "GET") return handleMe(request, env);
     if (path === "/api/points" && request.method === "GET") return handlePoints(request, env);
     if (path === "/api/plugins" && request.method === "GET") return handlePlugins(request, env);
-    if (path === "/api/plugins/github/connect" && request.method === "GET") return handleGitHubConnect(request, env);
+    if (path === "/api/plugins/github/connect" && request.method === "POST") return handleGitHubConnect(request, env);
     if (path === "/api/plugins/github/callback" && request.method === "GET") return handleGitHubCallback(request, env);
     if (path === "/api/plugins/github/repos" && request.method === "GET") return handleGitHubRepos(request, env);
     if (path === "/api/plugins/github/disconnect" && request.method === "POST") return handleGitHubDisconnect(request, env);
@@ -269,7 +269,7 @@ async function handleGitHubConnect(request, env) {
   authorize.searchParams.set("scope", "read:user repo");
   authorize.searchParams.set("state", state);
   authorize.searchParams.set("allow_signup", "true");
-  return Response.redirect(authorize.toString(), 302);
+  return jsonResponse({ authorizeUrl: authorize.toString() });
 }
 async function handleGitHubCallback(request, env) {
   const url = new URL(request.url);

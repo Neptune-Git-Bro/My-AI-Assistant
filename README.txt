@@ -64,16 +64,19 @@ PRODUCT ROADMAP
 
 CURRENT STATUS (2027-01-01)
 - Development PR #1 was merged after explicit user approval.
-- Latest merge commit: bb902aadc35a00eb13a4766d8d59c88c8d5a2730.
-- Latest production release attempt ran all 81 automated tests successfully.
-- Production D1 database neptune-ai-db contains the four Neptune AI tables with
-  columns matching migrations/d1/0001_neptune_ai_schema.sql.
-- The GitHub Cloudflare token was rejected by the D1 API with error 7403.
-- The automatic D1 migration step was removed from the deploy workflow as a
-  temporary workaround because the existing production schema is already present.
-- Worker deployment must still be confirmed after the next production workflow run.
-- Live Worker-to-D1 integration and real browser/device end-to-end testing remain
-  outstanding.
+- Development PR #1 was merged after explicit user approval.
+- Production Worker deployment completed successfully on 2027-01-01 at 11:38 UTC.
+- Production Worker: https://my-ai-assistant.rulemoni8.workers.dev
+- The deployed Worker is confirmed to have the NEPTUNE_DB binding connected to
+  neptune-ai-db, alongside the static assets binding.
+- Latest production workflow completed successfully; all 81 automated tests passed.
+- Production D1 contains the four Neptune AI tables with columns matching the
+  current schema migration.
+- GitHub's Cloudflare token lacks D1 API authorization (error 7403). Automatic
+  D1 migration is temporarily disabled in the deploy workflow. Future D1 schema
+  changes must be applied separately until that token is granted D1 Read and D1 Write.
+- Live authenticated Worker-to-D1 flows and real browser/device end-to-end testing
+  remain outstanding.
 
 Do not mark the project complete based on static checks alone. Record the result of
 each live integration and browser test before moving to production.

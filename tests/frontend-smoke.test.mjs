@@ -152,7 +152,7 @@ test("new Neptune brand image is used consistently and the generic sparkle copy 
   assert.match(html, /<link rel="icon" type="image\/png" href="\/neptune-logo\.png"/);
   assert.ok((html.match(/src="\/neptune-logo\.png"/g) || []).length >= 8);
   assert.doesNotMatch(html, /YOUR CREATIVE WORKSPACE|icon\("sparkles"\)/);
-  assert.match(html, /What would you like to work on today\?/);
+  assert.match(html, /Ask a question, explore an idea, or get something done\./);
 });
 
 test("sidebar keeps its account controls visible while chat lists scroll", () => {

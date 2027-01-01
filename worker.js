@@ -229,6 +229,15 @@ async function handleChats(request, env) {
       const item = { role: message.role };
       if (typeof message.text === "string") item.text = message.text.slice(0, 50000);
       if (message.isError === true) item.isError = true;
+      if (message.role === "user") {
+        if (["chat", "image", "music", "video", "gif"].includes(message.mode)) item.mode = message.mode;
+        if (["automatic", "quick", "balanced", "deep"].includes(message.assistantMode)) item.assistantMode = message.assistantMode;
+        if (["general", "scholar", "developer", "researcher", "creator", "analyst", "business"].includes(message.specialist)) item.specialist = message.specialist;
+        if (typeof message.agentMode === "boolean") item.agentMode = message.agentMode;
+        if (typeof message.search === "boolean") item.search = message.search;
+        if (typeof message.think === "boolean") item.think = message.think;
+        if (typeof message.systemPrompt === "string") item.systemPrompt = message.systemPrompt.slice(0, 2000);
+      }
       if (Array.isArray(message.attachments)) {
         item.attachments = message.attachments.slice(0, 10).map((attachment) => ({
           name: typeof attachment?.name === "string" ? attachment.name.slice(0, 200) : "Attachment",

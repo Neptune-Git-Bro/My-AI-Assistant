@@ -6,9 +6,8 @@ const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf
 
 test("frontend uses one cinematic Neptune splash", () => {
   assert.equal((html.match(/id="splash"/g) || []).length, 1);
-  assert.match(html, /class="splash-emblem" viewBox="0 0 36 36"/);
-  assert.match(html, /<use href="#logo">/);
-  assert.doesNotMatch(html, /class="splash-emblem"[^>]*src=/);
+  assert.match(html, /<img class="splash-emblem" src="\/1798799432685\.png"/);
+  assert.match(html, /class="splash-emblem"[^>]*aria-hidden="true"/);
 });
 
 test("frontend keeps reduced-motion support", () => {
@@ -147,8 +146,21 @@ test("Neptune UI has real entrance, ambient and message animations", () => {
 
 test("Neptune uses a modern N identity instead of the old planet symbol", () => {
   assert.match(html, /<symbol id="logo"[\s\S]*?linearGradient id="neptuneN"/);
-  assert.match(html, /class="splash-emblem" viewBox="0 0 36 36"/);
+  assert.match(html, /class="splash-emblem" src="\/1798799432685\.png"/);
 });
+test("new Neptune brand image is used consistently and the generic sparkle copy is removed", () => {
+  assert.match(html, /<link rel="icon" type="image\/png" href="\/1798799432685\.png"/);
+  assert.ok((html.match(/src="\/1798799432685\.png"/g) || []).length >= 8);
+  assert.doesNotMatch(html, /YOUR CREATIVE WORKSPACE|icon\("sparkles"\)/);
+  assert.match(html, /What would you like to work on today\?/);
+});
+
+test("sidebar keeps its account controls visible while chat lists scroll", () => {
+  assert.match(html, /\.sidebar\s*\{[^}]*height:100dvh;[^}]*overflow:hidden/s);
+  assert.match(html, /\.chat-list\s*\{[^}]*min-height:0;[^}]*overflow-y:auto/s);
+  assert.match(html, /\.side-foot\s*\{[^}]*flex:0 0 auto/s);
+});
+
 test("mobile layout is constrained to the device viewport", () => {
   assert.match(html, /MOBILE-FIRST FIT \+ MODERN NEPTUNE MARK/);
   assert.match(html, /overflow-x:hidden/);

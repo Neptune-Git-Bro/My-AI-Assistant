@@ -538,7 +538,7 @@ test("home screen offers four useful working entry points with descriptions", ()
   const start = html.indexOf("function homeHtml()");
   const end = html.indexOf("function messageHtml", start);
   const home = html.slice(start, end);
-  for (const label of ["Start a conversation", "Talk to Neptune", "Create an image", "Write or edit"]) {
+  for (const label of ["Start a conversation", "Start a voice chat", "Create an image", "Write or edit"]) {
     assert.ok(home.includes(label), "missing home action: " + label);
   }
   assert.match(home, /data-action="suggest"/);

@@ -526,8 +526,8 @@ test("guest workspace renders before authentication network requests", () => {
   const initialRender = boot.indexOf("renderWorkspaces(); renderChatList(); renderMessages();");
   const authRequest = boot.indexOf("sb.auth.getSession()");
   assert.ok(initialRender >= 0 && authRequest > initialRender, "initial UI must render before auth lookup");
-  assert.match(boot, /Promise\\.race\\(\\[/);
-  assert.match(boot, /sleep\\(8000\\)/);
+  assert.ok(boot.includes("Promise.race(["));
+  assert.ok(boot.includes("sleep(8000)"));
 });
 
 test("home screen offers four useful working entry points with descriptions", () => {

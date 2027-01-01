@@ -349,7 +349,7 @@ test("removed header controls cannot abort frontend startup", () => {
   const listeners = [...html.matchAll(/\\$\\(["']([^"']+)["']\\)\\.addEventListener/g)].map((match) => match[1]);
   const missing = [...new Set(listeners.filter((id) => !ids.has(id)))];
   assert.deepEqual(missing, []);
-  assert.match(html, /if \\(responseModeControl\\) responseModeControl\\.addEventListener/);
-  assert.match(html, /if \\(specialistModeControl\\) specialistModeControl\\.addEventListener/);
-  assert.match(html, /setTimeout\\(function \\(\\) \\{/);
+  assert.ok(html.includes("if (responseModeControl) responseModeControl.addEventListener"));
+  assert.ok(html.includes("if (specialistModeControl) specialistModeControl.addEventListener"));
+  assert.ok(html.includes("setTimeout(function () {"));
 });

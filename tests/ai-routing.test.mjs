@@ -1005,3 +1005,9 @@ test("earned bonus points are kept separate from the weekly allowance", () => {
   assert.match(workerSource, /bonus_points = bonus_points \+ \?/);
   assert.match(workerSource, /SET credits = \?, credits_reset_at = datetime/);
 });
+
+
+test("code requests are metered even when the developer specialist is not selected", () => {
+  assert.match(workerSource, /const codeIntent = \/\\b\(code\|coding\|programming/);
+  assert.match(workerSource, /body\.specialist === "developer" \|\| codeIntent/);
+});

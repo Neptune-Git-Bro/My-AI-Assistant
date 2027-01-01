@@ -530,7 +530,7 @@ async function handleGenerate(request, env) {
       const generated = await callGemini(env, CONFIG.GEMINI_IMAGE_MODEL, {
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" } },
-      });
+      }, "v1");
       if (!generated.ok) throw new Error(generated.error || "Gemini image generation failed.");
       const imagePart = candidateParts(generated.data).find((part) => part && part.inlineData && typeof part.inlineData.data === "string");
       if (!imagePart) throw new Error("Gemini did not return an image. Try a clearer prompt.");
@@ -547,7 +547,10 @@ async function handleGenerate(request, env) {
         headers: serviceHeaders(env, { "Content-Type": mime, "x-upsert": "false" }),
         body: bytes,
       });
-      if (!upload.ok) throw new Error("The generated image could not be saved securely.");
+      if (!upload.ok) {
+        const storageError = await upload.text().catch(() => "");
+        throw new Error("Image storage upload failed (" + upload.status + "): " + storageError.slice(0, 500));
+      }
       const mediaUrl = await createMediaSignedUrl(env, uploadedPath);
       return jsonResponse({
         type: "image",
@@ -564,7 +567,8 @@ async function handleGenerate(request, env) {
         }).catch(() => {});
       }
       await refundCredits(env, user.id, cost);
-      console.error("Neptune image generation failed:",error);return jsonResponse({error:"Neptune could not create that image. Your credit has been refunded. Please try a different prompt or try again later."},502);
+      console.error("Neptune image generation failed:", { message: error && error.message ? error.message : String(error), stack: error && error.stack ? error.stack : null, userId: user.id, model: CONFIG.GEMINI_IMAGE_MODEL });
+      return jsonResponse({error:"Neptune could not create that image. Your credit has been refunded. Please try again later."},502);
     }
   } catch (err) {
     return jsonResponse({ error: err.message || "Unexpected server error." }, 500);
@@ -588,9 +592,9 @@ async function safeJson(request, maxBytes = 8 * 1024 * 1024) {
   return parsed.value;
 }
 
-async function callGemini(env, model, body) {
+async function callGemini(env, model, body, apiVersion = "v1beta") {
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    `https://generativelanguage.googleapis.com/${apiVersion}/models/${model}:generateContent`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },

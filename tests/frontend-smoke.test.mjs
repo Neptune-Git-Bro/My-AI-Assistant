@@ -365,12 +365,39 @@ test("Neptune voice personality is warm and supports natural Nigerian Pidgin whe
   assert.match(html, /id="voiceSelect"/);
 });
 
-test("removed header controls cannot abort frontend startup", () => {
-  const ids = new Set([...html.matchAll(/(?:^|\\s)id=["']([^"']+)["']/g)].map((match) => match[1]));
-  const listeners = [...html.matchAll(/\\$\\(["']([^"']+)["']\\)\\.addEventListener/g)].map((match) => match[1]);
-  const missing = [...new Set(listeners.filter((id) => !ids.has(id)))];
-  assert.deepEqual(missing, []);
+test("frontend startup listeners reference real, unique element IDs", () => {
+  const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]);
+  const uniqueIds = new Set(ids);
+  assert.equal(uniqueIds.size, ids.length, "duplicate HTML IDs can bind controls to the wrong element");
+  const listeners = [...html.matchAll(/\$\(["']([^"']+)["']\)\.addEventListener/g)].map((match) => match[1]);
+  const missing = [...new Set(listeners.filter((id) => !uniqueIds.has(id)))];
+  assert.deepEqual(missing, [], "every direct event listener must target an existing element");
   assert.ok(html.includes("if (responseModeControl) responseModeControl.addEventListener"));
   assert.ok(html.includes("if (specialistModeControl) specialistModeControl.addEventListener"));
   assert.ok(html.includes("setTimeout(function () {"));
+});
+
+test("home screen does not advertise unavailable music, video or GIF generation", () => {
+  const start = html.indexOf("function homeHtml()");
+  const end = html.indexOf("function messageHtml", start);
+  assert.ok(start >= 0 && end > start);
+  const home = html.slice(start, end);
+  assert.match(home, /Start a voice chat/);
+  assert.match(home, /Create an image/);
+  assert.match(home, /Write or edit/);
+  assert.doesNotMatch(home, /Compose a track|Create a video|animated GIF|Setup required|Media provider setup required/i);
+});
+
+test("topbar markup is balanced and composer remains a sibling below the feed", () => {
+  const start = html.indexOf('<header class="topbar">');
+  const end = html.indexOf("</header>", start);
+  assert.ok(start >= 0 && end > start);
+  const header = html.slice(start, end);
+  const openDivs = (header.match(/<div\b/g) || []).length;
+  const closeDivs = (header.match(/<\/div>/g) || []).length;
+  assert.equal(openDivs, closeDivs, "topbar must not contain unmatched closing divs");
+  const mainStart = html.indexOf('<main class="main" id="mainContent"');
+  const mainEnd = html.indexOf("</main>", mainStart);
+  const main = html.slice(mainStart, mainEnd);
+  assert.match(main, /<section class="feed"[^>]*><\/section>[\s\S]*?<div class="composer">[\s\S]*?<textarea id="promptInput"/);
 });

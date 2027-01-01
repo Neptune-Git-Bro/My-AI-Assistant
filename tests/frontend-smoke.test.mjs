@@ -283,6 +283,14 @@ test("guest chats are memory-only and guests are not shown account credits or hi
   assert.match(html, /const pinnedEl=\$\("pinnedChatList"\);[\s\S]*?if\(!session\|\|!session\.user\)/);
 });
 
+test("guest status explains temporary chat and saving requires sign-in", () => {
+  assert.match(html, /Guest access\. Chats are temporary and are not saved\. Sign in to save chat history and create images\./);
+  assert.match(html, /pill\.setAttribute\("aria-label", accessLabel\)/);
+  assert.match(html, /pill\.title = accessLabel/);
+  assert.match(html, /: "Temporary chat"/);
+  assert.match(html, /Guest access · Temporary chats/);
+});
+
 test("unavailable media actions are not advertised on the home screen", () => {
   const start = html.indexOf("function homeHtml()");
   const end = html.indexOf("function suggest(", start);

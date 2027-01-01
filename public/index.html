@@ -2885,7 +2885,7 @@
     <div class="set-pane" data-pane="points" hidden>
       <div class="set-sec" style="margin-top:0;padding-top:0;border-top:none">
         <h3>Your points</h3>
-        <p class="hint">Points are used for coding and higher-compute tasks. Your balance is managed securely by Neptune.</p>
+        <p class="hint">Points are used for coding and higher-compute tasks. Your balance is managed securely by Neptune. Bonus points earned through rewards stay in your account when the weekly allowance resets.</p>
         <div class="account-profile-card"><div class="account-profile-meta"><b id="pointsBalance">Loading points...</b><small id="pointsReset">Weekly allowance: 15 points</small></div><button type="button" class="btn btn-quiet" style="width:auto;padding:8px 12px" data-action="refresh-points">Refresh</button></div>
         <h3 style="margin-top:18px">How task costs work</h3>
         <p class="hint">Code tasks start at 1 point. Deep Think, Agent Mode, web search, attachments and longer tasks can each add 1 point. A request is capped at 5 points. Normal chat stays free. Failed AI requests are refunded.</p>
@@ -4474,7 +4474,7 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Could not load points.");
       balance.textContent = data.points + (data.points === 1 ? " point available" : " points available");
-      $("pointsReset").textContent = "Weekly allowance: " + data.weeklyAllowance + " points";
+      $("pointsReset").textContent = "Weekly points: " + data.weeklyPoints + " of " + data.weeklyAllowance + ". Bonus points: " + data.bonusPoints + ".";
       const history = $("pointsHistory");
       history.replaceChildren();
       if (!Array.isArray(data.history) || !data.history.length) {

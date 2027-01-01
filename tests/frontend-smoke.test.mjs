@@ -546,9 +546,10 @@ test("home screen offers four useful working entry points with descriptions", ()
 });
 
 
-test("sidebar can scroll to every navigation and account control on short screens", () => {
-  assert.match(html, /\.sidebar\s*\{[^}]*overflow-y:\s*auto/s);
-  assert.match(html, /\.sidebar\s*\{[^}]*overscroll-behavior:\s*contain/s);
-  assert.match(html, /\.chat-list\s*\{[^}]*max-height:\s*min\(26dvh,\s*220px\)/s);
-  assert.match(html, /\.sidebar::-webkit-scrollbar/);
+test("sidebar navigation scrolls independently while account controls stay visible", () => {
+  assert.match(html, /class="sidebar-scroll" id="sidebarScroll"/);
+  assert.match(html, /\.sidebar-scroll\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(html, /\.sidebar\s*\{[^}]*height:100dvh;[^}]*overflow:hidden/s);
+  assert.match(html, /\.chat-list\s*\{[^}]*max-height:min\(22dvh, 180px\)/s);
+  assert.match(html, /\.side-foot\s*\{[^}]*flex:0 0 auto/s);
 });

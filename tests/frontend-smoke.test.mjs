@@ -421,3 +421,45 @@ test("topbar markup is balanced and composer remains a sibling below the feed", 
   const main = html.slice(mainStart, mainEnd);
   assert.match(main, /<section class="feed"[^>]*><\/section>[\s\S]*?<div class="composer">[\s\S]*?<textarea id="promptInput"/);
 });
+
+
+test("approved Neptune PNG logo is shipped in the public assets directory", () => {
+  const logo = readFileSync(new URL("../public/neptune-logo.png", import.meta.url));
+  assert.equal(logo.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.match(html, /rel="icon"[^>]*href="\/neptune-logo\.png"/);
+  assert.doesNotMatch(html, /1798799432685\.png|neptune-emblem\.webp/);
+  assert.ok((html.match(/src="\/neptune-logo\.png"/g) || []).length >= 8);
+  assert.match(html, /class="auth-brand-logo" src="\/neptune-logo\.png"/);
+  assert.match(html, /url\("\/neptune-logo\.png"\)/);
+});
+
+test("new chat messages retain the settings needed to reproduce the original request", () => {
+  const start = html.indexOf("async function sendMessage()");
+  const end = html.indexOf("async function resubmitFromUserIndex", start);
+  assert.ok(start >= 0 && end > start);
+  const send = html.slice(start, end);
+  for (const field of ["mode", "assistantMode", "specialist: specialistMode", "agentMode", "search:", "think:", "systemPrompt:"]) {
+    assert.ok(send.includes(field), "new messages should preserve " + field);
+  }
+});
+
+test("regeneration restores the original request mode and AI settings", () => {
+  const start = html.indexOf("async function resubmitFromUserIndex(userIdx, newText)");
+  const end = html.indexOf("function renderMemories()", start);
+  assert.ok(start >= 0 && end > start);
+  const retry = html.slice(start, end);
+  assert.match(retry, /const mode = userMsg\.mode \|\| "chat"/);
+  assert.match(retry, /assistantMode: userMsg\.assistantMode \|\| assistantMode/);
+  assert.match(retry, /specialist: userMsg\.specialist \|\| specialistMode/);
+  assert.match(retry, /agentMode: typeof userMsg\.agentMode === "boolean" \? userMsg\.agentMode : agentMode/);
+  assert.match(retry, /search: mode === "chat" && \(typeof userMsg\.search === "boolean" \? userMsg\.search : useSearch\)/);
+  assert.match(retry, /think: mode === "chat" && \(typeof userMsg\.think === "boolean" \? userMsg\.think : useThink\)/);
+});
+
+test("regeneration does not silently discard attachments that are no longer available", () => {
+  const start = html.indexOf("async function resubmitFromUserIndex(userIdx, newText)");
+  const end = html.indexOf("function renderMemories()", start);
+  const retry = html.slice(start, end);
+  assert.match(retry, /userMsg\.attachments && userMsg\.attachments\.length/);
+  assert.match(retry, /files that are no longer available\. Attach them again to retry/);
+});

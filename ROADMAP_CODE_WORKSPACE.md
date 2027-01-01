@@ -30,8 +30,8 @@ Neptune is moving away from media generation and toward a coding-capable AI work
 ### Stage 3: GitHub integration
 - [x] OAuth connect using a dedicated GitHub OAuth App.
 - [x] List repositories authorized by the connected GitHub account.
-- [ ] Read repository files, branches, commits, issues and pull requests inside Neptune.
-- [ ] Search code and inspect project structure.
+- [x] Read repository files, branches, commits, issues and pull requests inside Neptune with bounded file previews.
+- [x] Add a repository-scoped code search endpoint; in-app search controls remain to be added.
 - [ ] Create feature branches and propose file changes.
 - [ ] Require confirmation before commits, PR creation, merges or issue changes.
 
@@ -54,7 +54,7 @@ Neptune is moving away from media generation and toward a coding-capable AI work
 - [x] Add server-side point metering for coding and higher-compute requests.
 - [x] Add a per-user points ledger and refund failed AI requests.
 - [x] Add a Points & Rewards settings panel and explain task pricing.
-- [ ] Select an ad provider and verify completed video views with signed server callbacks before issuing rewards.
+- [ ] Select an ad provider and verify completed video views with signed server callbacks before issuing rewards. Google Ad Manager supports opt-in rewarded web inventory and documents server-side verification callbacks; its public web documentation does not yet specify enough callback-signature details for us to safely implement credit grants. AppLixir is a web-first alternative, but its FAQ states a 100,000 monthly-impression qualification threshold. Keep rewards disabled until the selected provider and verification contract are confirmed.
 - [ ] Add per-user rate limits, tool budgets and action logs.
 - Add integration-specific tests and security checks.
 - Test guest, signed-in and disconnected-account paths.
@@ -73,4 +73,4 @@ The GitHub OAuth App currently requests read:user and repo to support private re
 - Server-side point metering and per-user points ledger added. Plain chat remains free; code and higher-compute tasks cost 1–5 points based on task features. Failed AI requests are refunded.
 - Points & Rewards panel added. Ad rewards are not active until a suitable provider with verifiable completion callbacks is selected.
 - GitHub OAuth connection, AES-GCM token storage, connection status, disconnect and repository listing implemented. Requires Cloudflare secrets before users can connect.
-- Repository file tools, branches, pull requests, tool registry, and isolated code execution remain future stages.
+- GitHub read-only repository browser now supports folders, bounded text-file previews, branches, commits, open issues and pull requests. Repository writes, token revocation UI, tool registry and isolated code execution remain future stages.

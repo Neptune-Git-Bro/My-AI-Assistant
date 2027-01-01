@@ -21,18 +21,21 @@ Neptune is moving away from media generation and toward a coding-capable AI work
 - Preserve file attachments for code, documentation and visual analysis.
 
 ### Stage 2: Plugin foundation
-- Add a plugin catalog and per-user connection state.
-- Define a server-side tool registry with input validation, scopes, timeouts and audit events.
-- Add connect, disconnect and permission-review flows.
-- Store OAuth tokens encrypted at rest. Never store provider tokens in localStorage.
+- [x] Add a plugin catalog and per-user connection state.
+- [ ] Define a server-side tool registry with input validation, scopes, timeouts and audit events.
+- [x] Add GitHub connect and disconnect routes with per-user OAuth state.
+- [x] Store GitHub OAuth tokens encrypted at rest using AES-GCM. Never store provider tokens in localStorage.
+- [ ] Add token revocation and permission-review UI.
 
 ### Stage 3: GitHub integration
-- OAuth connect using a dedicated GitHub OAuth App or GitHub App.
-- List only repositories the user authorizes.
-- Read repository files, branches, commits, issues and pull requests.
-- Search code and inspect project structure.
-- Create feature branches and propose file changes.
-- Require confirmation before commits, PR creation, merges or issue changes.
+- [x] OAuth connect using a dedicated GitHub OAuth App.
+- [x] List repositories authorized by the connected GitHub account.
+- [ ] Read repository files, branches, commits, issues and pull requests inside Neptune.
+- [ ] Search code and inspect project structure.
+- [ ] Create feature branches and propose file changes.
+- [ ] Require confirmation before commits, PR creation, merges or issue changes.
+
+**Permission note:** the current OAuth App flow requests read:user and repo so private repositories are visible. The OAuth App repo scope is broad and includes write permission at the token level; Neptune's current UI only lists repositories and does not expose write actions. A GitHub App with narrower, repository-selected permissions is preferred before enabling writes.
 
 ### Stage 4: Coding agent
 - Add a bounded tool-call loop with visible progress and cancellation.
@@ -48,17 +51,26 @@ Neptune is moving away from media generation and toward a coding-capable AI work
 - Add integrations only when authentication, permissions and useful tool actions are implemented.
 
 ### Stage 6: Reliability and release
-- Add per-user rate limits, tool budgets and action logs.
+- [x] Add server-side point metering for coding and higher-compute requests.
+- [x] Add a per-user points ledger and refund failed AI requests.
+- [x] Add a Points & Rewards settings panel and explain task pricing.
+- [ ] Select an ad provider and verify completed video views with signed server callbacks before issuing rewards.
+- [ ] Add per-user rate limits, tool budgets and action logs.
 - Add integration-specific tests and security checks.
 - Test guest, signed-in and disconnected-account paths.
 - Add clear integration status and recovery flows.
 
 ## Required configuration before GitHub can connect
 
-A dedicated GitHub OAuth App or GitHub App must be created for Neptune. Its client ID and client secret must be configured as Cloudflare Worker secrets. A separate encryption secret is also required before storing user access tokens. Do not reuse the Supabase service role key or expose any secret in frontend code.
+Create a dedicated GitHub OAuth App for Neptune. Set its callback URL to https://my-ai-assistant.rulemoni8.workers.dev/api/plugins/github/callback. Configure GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_REDIRECT_URI, and PLUGIN_TOKEN_ENCRYPTION_KEY as Cloudflare Worker secrets. The encryption key must be 32 random bytes encoded as Base64. Do not reuse the Supabase service role key or expose any secret in frontend code.
+
+The GitHub OAuth App currently requests read:user and repo to support private repositories. This is broader than the current read-only repository browser needs; move to a GitHub App with repository-level read permissions before enabling writes.
 
 ## Current implementation status
 
 - Media generation disabled at the API boundary.
 - Code workspace preset added to the frontend.
-- GitHub OAuth, plugin registry and isolated code execution are not yet enabled. They require the security and account-connection work described above.
+- Server-side point metering and per-user points ledger added. Plain chat remains free; code and higher-compute tasks cost 1–5 points based on task features. Failed AI requests are refunded.
+- Points & Rewards panel added. Ad rewards are not active until a suitable provider with verifiable completion callbacks is selected.
+- GitHub OAuth connection, AES-GCM token storage, connection status, disconnect and repository listing implemented. Requires Cloudflare secrets before users can connect.
+- Repository file tools, branches, pull requests, tool registry, and isolated code execution remain future stages.

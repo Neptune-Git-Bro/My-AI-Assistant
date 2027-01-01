@@ -343,3 +343,13 @@ test("settings include a dedicated Neptune account profile pane", () => {
 test("Neptune voice personality is warm and supports natural Nigerian Pidgin when appropriate", () => {
   assert.match(html, /id="voiceSelect"/);
 });
+
+test("removed header controls cannot abort frontend startup", () => {
+  const ids = new Set([...html.matchAll(/(?:^|\\s)id=["']([^"']+)["']/g)].map((match) => match[1]));
+  const listeners = [...html.matchAll(/\\$\\(["']([^"']+)["']\\)\\.addEventListener/g)].map((match) => match[1]);
+  const missing = [...new Set(listeners.filter((id) => !ids.has(id)))];
+  assert.deepEqual(missing, []);
+  assert.match(html, /if \\(responseModeControl\\) responseModeControl\\.addEventListener/);
+  assert.match(html, /if \\(specialistModeControl\\) specialistModeControl\\.addEventListener/);
+  assert.match(html, /setTimeout\\(function \\(\\) \\{/);
+});

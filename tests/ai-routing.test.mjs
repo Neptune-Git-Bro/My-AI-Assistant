@@ -333,7 +333,12 @@ test("cloud chat sync rejects oversized and malformed chat payloads", async () =
 test("Neptune AI account deletion removes D1-owned AI data and preserves shared Supabase identity", () => {
   assert.match(workerSource, /DELETE FROM neptune_chats WHERE user_id = \?/);
   assert.match(workerSource, /DELETE FROM neptune_voice_usage WHERE user_id = \?/);
+  assert.match(workerSource, /DELETE FROM neptune_points_ledger WHERE user_id = \?/);
+  assert.match(workerSource, /DELETE FROM neptune_reward_events WHERE user_id = \?/);
+  assert.match(workerSource, /DELETE FROM neptune_plugin_connections WHERE user_id = \?/);
+  assert.match(workerSource, /DELETE FROM neptune_oauth_states WHERE user_id = \?/);
   assert.match(workerSource, /DELETE FROM neptune_profiles WHERE id = \?/);
+  assert.match(workerSource, /revokeGitHubAuthorization\(env, githubConnection\?\.encrypted_access_token\)/);
   assert.match(workerSource, /Shared Supabase Auth and all Wallet-owned tables are intentionally untouched/);
 });
 
@@ -611,7 +616,7 @@ test("account deletion removes only the verified user's generated media before D
   const db = mockD1({
     batch(statements) {
       d1BatchCalled = true;
-      assert.equal(statements.length, 3);
+      assert.equal(statements.length, 7);
       return statements.map(() => ({ success: true }));
     },
   });
@@ -986,6 +991,15 @@ test("coding and high-compute requests use server-side point metering with refun
   assert.match(workerSource, /INSUFFICIENT_POINTS/);
   assert.match(workerSource, /refundRequestPoints\(env, user\.id, charge\.charged, requestId\)/);
   assert.match(workerSource, /neptune_points_ledger/);
+});
+
+test("GitHub disconnect revokes the OAuth grant before deleting local connection data", () => {
+  assert.match(workerSource, /DELETE FROM neptune_plugin_connections WHERE user_id = \? AND provider = 'github'/);
+  assert.match(workerSource, /DELETE FROM neptune_oauth_states WHERE user_id = \? AND provider = 'github'/);
+  assert.match(workerSource, /api\.github\.com\/applications\//);
+  assert.match(workerSource, /method: "DELETE"/);
+  assert.match(workerSource, /Authorization: "Basic " \+ basic/);
+  assert.match(workerSource, /access_token: accessToken/);
 });
 
 test("GitHub repository resource API is authenticated and restricted to read-only resource types", () => {

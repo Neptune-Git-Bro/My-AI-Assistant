@@ -814,7 +814,15 @@ async function voiceGate(request, env) {
       }, 429),
     };
   }
-  return { user, access, remaining: limit - used.count };
+  return { user, access, remaining: limit - used.count, usageDate };
+}
+
+// A provider failure must not consume a user's daily voice allowance.
+async function refundVoiceUsage(env, userId, usageDate) {
+  if (!userId || !usageDate) return;
+  await env.NEPTUNE_DB.prepare(
+    "UPDATE neptune_voice_usage SET count = max(count - 1, 0) WHERE user_id = ? AND usage_date = ? AND count > 0"
+  ).bind(userId, usageDate).run();
 }
 
 const TTS_VOICES = new Set([
@@ -869,20 +877,31 @@ async function handleTranscribe(request, env) {
   const gate = await voiceGate(request, env);
   if (gate.response) return gate.response;
 
-  const result = await callGemini(env, CONFIG.GEMINI_MODEL, {
-    contents: [
-      {
-        role: "user",
-        parts: [
-          { inlineData: { mimeType: body.mime || "audio/wav", data: audio } },
-          {
-            text: "Transcribe this audio exactly as spoken. Return only the transcript text and nothing else. If there is no speech, return an empty string.",
-          },
-        ],
-      },
-    ],
-  });
-  if (!result.ok) { console.error("Neptune voice route failed:",result.error); return jsonResponse({error:"Neptune voice is temporarily unavailable. Please try again shortly."},502); }
+  let result;
+  try {
+    result = await callGemini(env, CONFIG.GEMINI_MODEL, {
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { inlineData: { mimeType: body.mime || "audio/wav", data: audio } },
+            {
+              text: "Transcribe this audio exactly as spoken. Return only the transcript text and nothing else. If there is no speech, return an empty string.",
+            },
+          ],
+        },
+      ],
+    });
+  } catch (error) {
+    await refundVoiceUsage(env, gate.user.id, gate.usageDate);
+    console.error("Neptune voice route failed:", error);
+    return jsonResponse({ error: "Neptune voice is temporarily unavailable. Please try again shortly." }, 502);
+  }
+  if (!result.ok) {
+    await refundVoiceUsage(env, gate.user.id, gate.usageDate);
+    console.error("Neptune voice route failed:", result.error);
+    return jsonResponse({ error: "Neptune voice is temporarily unavailable. Please try again shortly." }, 502);
+  }
   return jsonResponse({ text: extractText(result.data), remaining: gate.remaining });
 }
 
@@ -897,8 +916,16 @@ async function handleTts(request, env) {
   const gate = await voiceGate(request, env);
   if (gate.response) return gate.response;
 
-  const speech = await synthesize(env, text, body.voice);
+  let speech;
+  try {
+    speech = await synthesize(env, text, body.voice);
+  } catch (error) {
+    await refundVoiceUsage(env, gate.user.id, gate.usageDate);
+    console.error("Neptune TTS route failed:", error);
+    return jsonResponse({ error: "Neptune voice is unavailable right now. Please try again." }, 502);
+  }
   if (!speech.ok) {
+    await refundVoiceUsage(env, gate.user.id, gate.usageDate);
     return jsonResponse(
       { error: "Neptune voice is unavailable right now. Please try again." },
       502
@@ -932,12 +959,23 @@ async function handleVoice(request, env) {
     },
   ]);
 
-  const result = await callGemini(env, CONFIG.GEMINI_MODEL, {
-    systemInstruction: { parts: [{ text: VOICE_SYSTEM }] },
-    contents,
-    generationConfig: { responseMimeType: "application/json" },
-  });
-  if (!result.ok) { console.error("Neptune audio transcription failed:",result.error); return jsonResponse({error:"Neptune could not transcribe that audio. Please try again."},502); }
+  let result;
+  try {
+    result = await callGemini(env, CONFIG.GEMINI_MODEL, {
+      systemInstruction: { parts: [{ text: VOICE_SYSTEM }] },
+      contents,
+      generationConfig: { responseMimeType: "application/json" },
+    });
+  } catch (error) {
+    await refundVoiceUsage(env, gate.user.id, gate.usageDate);
+    console.error("Neptune audio transcription failed:", error);
+    return jsonResponse({ error: "Neptune could not transcribe that audio. Please try again." }, 502);
+  }
+  if (!result.ok) {
+    await refundVoiceUsage(env, gate.user.id, gate.usageDate);
+    console.error("Neptune audio transcription failed:", result.error);
+    return jsonResponse({ error: "Neptune could not transcribe that audio. Please try again." }, 502);
+  }
 
   const parsed = parseJsonLoose(extractText(result.data));
   const heard = String(parsed.heard || "").trim();

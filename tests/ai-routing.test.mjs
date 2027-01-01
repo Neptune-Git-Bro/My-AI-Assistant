@@ -727,3 +727,82 @@ test("account deletion retains D1 records when private media deletion fails", as
     globalThis.fetch = originalFetch;
   }
 });
+
+
+function voiceTestDatabase() {
+  const runCalls = [];
+  const db = {
+    prepare(sql) {
+      const statement = {
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async run() { runCalls.push({ sql, values: this.values }); return { success: true }; },
+        async first() {
+          if (sql.includes("SELECT id, email")) {
+            return {
+              id: "test-user-id",
+              email: "test@example.com",
+              tier: "free",
+              credits: 15,
+              credits_reset_at: "2099-01-01 00:00:00",
+              custom_memory: "",
+            };
+          }
+          if (sql.includes("INSERT INTO neptune_voice_usage")) return { count: 1 };
+          return null;
+        },
+      };
+      return statement;
+    },
+    runCalls,
+  };
+  return db;
+}
+
+test("failed transcription refunds the daily voice allowance", async () => {
+  const db = voiceTestDatabase();
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    if (String(url).includes("generativelanguage.googleapis.com")) {
+      return json({ error: { message: "Provider temporarily unavailable" } }, 503);
+    }
+    throw new Error("Unexpected provider request: " + String(url));
+  };
+  try {
+    const response = await worker.fetch(new Request("https://neptune.test/api/transcribe", {
+      method: "POST",
+      headers: { Authorization: "Bearer test-user-token", "Content-Type": "application/json" },
+      body: JSON.stringify({ audio: "AAAA", mime: "audio/wav" }),
+    }), { ...env, NEPTUNE_DB: db });
+    assert.equal(response.status, 502);
+    const refund = db.runCalls.find((call) => call.sql.includes("UPDATE neptune_voice_usage"));
+    assert.ok(refund, "failed transcription must refund its reserved voice request");
+    assert.deepEqual(refund.values, ["test-user-id", new Date().toISOString().slice(0, 10)]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("failed text-to-speech refunds the daily voice allowance", async () => {
+  const db = voiceTestDatabase();
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    if (String(url).includes("generativelanguage.googleapis.com")) {
+      return json({ error: { message: "Provider temporarily unavailable" } }, 503);
+    }
+    throw new Error("Unexpected provider request: " + String(url));
+  };
+  try {
+    const response = await worker.fetch(new Request("https://neptune.test/api/tts", {
+      method: "POST",
+      headers: { Authorization: "Bearer test-user-token", "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "Hello from Neptune." }),
+    }), { ...env, NEPTUNE_DB: db });
+    assert.equal(response.status, 502);
+    const refund = db.runCalls.find((call) => call.sql.includes("UPDATE neptune_voice_usage"));
+    assert.ok(refund, "failed TTS must refund its reserved voice request");
+    assert.deepEqual(refund.values, ["test-user-id", new Date().toISOString().slice(0, 10)]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

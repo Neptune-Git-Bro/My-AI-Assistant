@@ -2,6 +2,14 @@
   "name": "my-ai-assistant",
   "main": "worker.js",
   "compatibility_date": "2026-12-05",
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "head_sampling_rate": 1
+    }
+  },
   "previews": {
     "d1_databases": [
       {

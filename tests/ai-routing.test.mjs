@@ -1024,3 +1024,25 @@ test("combined voice handles thrown speech errors and refunds its daily allowanc
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("Neptune image generation has Workers Logs observability enabled", () => {
+  const config = JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
+  assert.equal(config.observability.enabled, true);
+  assert.equal(config.observability.logs.enabled, true);
+  assert.equal(config.observability.logs.invocation_logs, true);
+  assert.equal(config.observability.logs.head_sampling_rate, 1);
+});
+
+test("image generation diagnostics identify provider, parsing, and storage stages without logging prompts", () => {
+  const imageHandlerStart = workerSource.indexOf('const diagnosticId = crypto.randomUUID();');
+  const imageHandlerEnd = workerSource.indexOf('// ---- Gemini helpers', imageHandlerStart);
+  const imageHandler = workerSource.slice(imageHandlerStart, imageHandlerEnd);
+  assert.ok(imageHandlerStart >= 0);
+  assert.match(imageHandler, /stage: imageStage/);
+  assert.match(imageHandler, /imageStage = "storage_upload"/);
+  assert.match(imageHandler, /stage: "complete"/);
+  assert.match(imageHandler, /finishReason:/);
+  assert.doesNotMatch(imageHandler, /console\.(?:log|error)\([^\n]*prompt/);
+  assert.match(imageHandler, /refundCredits\(env, user\.id, cost\)/);
+});

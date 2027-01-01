@@ -526,22 +526,51 @@ async function handleGenerate(request, env) {
     }
     const spent = { value: spentValue };
     let uploadedPath = null;
+    let imageStage = "provider_request";
+    const diagnosticId = crypto.randomUUID();
     try {
+      console.log("Neptune image diagnostic", { diagnosticId, stage: imageStage, model: CONFIG.GEMINI_IMAGE_MODEL, apiVersion: "v1beta" });
       const generated = await callGemini(env, CONFIG.GEMINI_IMAGE_MODEL, {
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" } },
       });
-      if (!generated.ok) throw new Error(generated.error || "Gemini image generation failed.");
-      const imagePart = candidateParts(generated.data).find((part) => part && part.inlineData && typeof part.inlineData.data === "string");
-      if (!imagePart) throw new Error("Gemini did not return an image. Try a clearer prompt.");
-      const mime = imagePart.inlineData.mimeType || "image/png";
+      if (!generated.ok) {
+        imageStage = "provider_response_error";
+        throw new Error("Gemini provider request failed (" + (generated.status || "unknown") + "): " + (generated.error || "No provider error message."));
+      }
+      imageStage = "provider_response_parse";
+      const candidate = generated.data && generated.data.candidates && generated.data.candidates[0];
+      const parts = candidateParts(generated.data);
+      const imagePart = parts.find((part) => {
+        const inline = part && (part.inlineData || part.inline_data);
+        return inline && typeof inline.data === "string";
+      });
+      console.log("Neptune image diagnostic", {
+        diagnosticId,
+        stage: imageStage,
+        finishReason: candidate && candidate.finishReason || null,
+        candidateCount: Array.isArray(generated.data && generated.data.candidates) ? generated.data.candidates.length : 0,
+        partCount: parts.length,
+        imageReturned: !!imagePart,
+        textReturned: parts.some((part) => typeof part.text === "string"),
+        promptFeedbackPresent: !!(generated.data && generated.data.promptFeedback),
+      });
+      if (!imagePart) {
+        const reason = candidate && candidate.finishReason || "not_provided";
+        throw new Error("Gemini response contained no image part (finishReason: " + reason + ").");
+      }
+      const inline = imagePart.inlineData || imagePart.inline_data;
+      const mime = inline.mimeType || inline.mime_type || "image/png";
       if (!["image/png", "image/jpeg"].includes(mime)) throw new Error("The image provider returned an unsupported image format.");
-      const binary = atob(imagePart.inlineData.data);
+      imageStage = "image_decode";
+      const binary = atob(inline.data);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error("The generated image is too large to save.");
       const extension = mime === "image/jpeg" ? "jpg" : "png";
       uploadedPath = user.id + "/" + crypto.randomUUID() + "." + extension;
+      imageStage = "storage_upload";
+      console.log("Neptune image diagnostic", { diagnosticId, stage: imageStage, mime, byteLength: bytes.length });
       const upload = await fetch(`${supabaseBase(env)}/storage/v1/object/neptune-generated-media/${uploadedPath.split("/").map(encodeURIComponent).join("/")}`, {
         method: "POST",
         headers: serviceHeaders(env, { "Content-Type": mime, "x-upsert": "false" }),
@@ -551,7 +580,9 @@ async function handleGenerate(request, env) {
         const storageError = await upload.text().catch(() => "");
         throw new Error("Image storage upload failed (" + upload.status + "): " + storageError.slice(0, 500));
       }
+      imageStage = "storage_signed_url";
       const mediaUrl = await createMediaSignedUrl(env, uploadedPath);
+      console.log("Neptune image diagnostic", { diagnosticId, stage: "complete" });
       return jsonResponse({
         type: "image",
         text: extractText(generated.data) || "Your image is ready.",
@@ -567,7 +598,12 @@ async function handleGenerate(request, env) {
         }).catch(() => {});
       }
       await refundCredits(env, user.id, cost);
-      console.error("Neptune image generation failed:", { message: error && error.message ? error.message : String(error), stack: error && error.stack ? error.stack : null, userId: user.id, model: CONFIG.GEMINI_IMAGE_MODEL });
+      console.error("Neptune image generation failed", {
+        diagnosticId,
+        stage: imageStage,
+        model: CONFIG.GEMINI_IMAGE_MODEL,
+        message: error && error.message ? String(error.message).slice(0, 700) : String(error).slice(0, 700),
+      });
       return jsonResponse({error:"Neptune could not create that image. Your credit has been refunded. Please try again later."},502);
     }
   } catch (err) {
@@ -608,7 +644,7 @@ async function callGemini(env, model, body, apiVersion = "v1beta") {
     data = null;
   }
   if (!res.ok) {
-    return { ok: false, status: res.status, error: (data && data.error && data.error.message) || "Gemini request failed." };
+    return { ok: false, status: res.status, error: (data && data.error && data.error.message) || "Gemini request failed.", providerStatus: data && data.error && data.error.status || null };
   }
   return { ok: true, data };
 }

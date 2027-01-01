@@ -6,7 +6,7 @@ const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf
 
 test("frontend uses one cinematic Neptune splash", () => {
   assert.equal((html.match(/id="splash"/g) || []).length, 1);
-  assert.match(html, /<img class="splash-emblem" src="\/1798799432685\.png"/);
+  assert.match(html, /<img class="splash-emblem" src="\/neptune-logo\.png"/);
   assert.match(html, /class="splash-emblem"[^>]*aria-hidden="true"/);
 });
 
@@ -146,11 +146,11 @@ test("Neptune UI has real entrance, ambient and message animations", () => {
 
 test("Neptune uses a modern N identity instead of the old planet symbol", () => {
   assert.match(html, /<symbol id="logo"[\s\S]*?linearGradient id="neptuneN"/);
-  assert.match(html, /class="splash-emblem" src="\/1798799432685\.png"/);
+  assert.match(html, /class="splash-emblem" src="\/neptune-logo\.png"/);
 });
 test("new Neptune brand image is used consistently and the generic sparkle copy is removed", () => {
-  assert.match(html, /<link rel="icon" type="image\/png" href="\/1798799432685\.png"/);
-  assert.ok((html.match(/src="\/1798799432685\.png"/g) || []).length >= 8);
+  assert.match(html, /<link rel="icon" type="image\/png" href="\/neptune-logo\.png"/);
+  assert.ok((html.match(/src="\/neptune-logo\.png"/g) || []).length >= 8);
   assert.doesNotMatch(html, /YOUR CREATIVE WORKSPACE|icon\("sparkles"\)/);
   assert.match(html, /What would you like to work on today\?/);
 });
@@ -317,7 +317,7 @@ test("unavailable media actions are not advertised on the home screen", () => {
 
 test("web search and attachment controls are connected to chat request handling", () => {
   assert.match(html, /"toggle-search": \(\) => \{ useSearch = !useSearch; syncSheet\(\); renderChips\(\); \}/);
-  assert.match(html, /search: useSearch && mode === "chat"/);
+  assert.match(html, /search: (useSearch||agentMode)&&mode==="chat"/);
   assert.match(html, /\$\("filePhotos"\)\.addEventListener\("change", \(e\) => \{ addFiles\(e\.target\.files, true\)/);
   assert.match(html, /\$\("fileDocs"\)\.addEventListener\("change", \(e\) => \{ addFiles\(e\.target\.files, false\)/);
 });
@@ -427,7 +427,7 @@ test("approved Neptune PNG logo is shipped in the public assets directory", () =
   const logo = readFileSync(new URL("../public/neptune-logo.png", import.meta.url));
   assert.equal(logo.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
   assert.match(html, /rel="icon"[^>]*href="\/neptune-logo\.png"/);
-  assert.doesNotMatch(html, /1798799432685\.png|neptune-emblem\.webp/);
+  assert.doesNotMatch(html, /neptune-logo\.png|neptune-emblem\.webp/);
   assert.ok((html.match(/src="\/neptune-logo\.png"/g) || []).length >= 8);
   assert.match(html, /class="auth-brand-logo" src="\/neptune-logo\.png"/);
   assert.match(html, /url\("\/neptune-logo\.png"\)/);

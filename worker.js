@@ -358,11 +358,14 @@ async function chargeRequestPoints(env, userId, points, requestId) {
 
 async function refundRequestPoints(env, userId, points, requestId) {
   if (!points) return;
-  const balance = await refundCredits(env, userId, points);
-  await env.NEPTUNE_DB.prepare(
-    "INSERT INTO neptune_points_ledger (id, user_id, delta, reason, request_id, metadata) VALUES (?, ?, ?, 'request_refund', ?, ?)"
-  ).bind(crypto.randomUUID(), userId, points, requestId + ":refund", JSON.stringify({ refundedRequest: requestId })).run();
-  return balance;
+  await env.NEPTUNE_DB.batch([
+    env.NEPTUNE_DB.prepare(
+      "UPDATE neptune_profiles SET bonus_points = bonus_points + ?, updated_at = datetime('now') WHERE id = ?"
+    ).bind(points, userId),
+    env.NEPTUNE_DB.prepare(
+      "INSERT INTO neptune_points_ledger (id, user_id, delta, reason, request_id, metadata) VALUES (?, ?, ?, 'request_refund', ?, ?)"
+    ).bind(crypto.randomUUID(), userId, points, requestId + ":refund", JSON.stringify({ refundedRequest: requestId })),
+  ]);
 }
 
 function describeAccess(profile) {

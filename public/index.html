@@ -2380,6 +2380,38 @@
       .feed { padding-left:9px; padding-right:9px; }
     }
 
+  
+    /* Small, product-like home screen and a genuinely scrollable mobile drawer. */
+    .home { justify-content:center; align-items:center; gap:clamp(18px,4vh,30px); padding:20px 16px; }
+    .home-top { margin:0; padding:0; text-align:center; }
+    .home-top .logo { width:46px; height:46px; margin:0 auto 18px; filter:none; animation:none; }
+    .home-kicker { display:none !important; }
+    .home-top h1 { max-width:20ch; margin:0 auto; font-family:var(--body); font-size:clamp(25px,5vw,34px); font-weight:600; line-height:1.2; letter-spacing:-.025em; }
+    .home-subtitle { max-width:32ch; margin:9px auto 0; font-size:14px; line-height:1.5; color:var(--text-2); }
+    .suggest { display:flex; flex-direction:column; width:100%; max-width:480px; gap:2px; padding:0; }
+    .sg { min-height:48px; padding:10px 12px; border:1px solid transparent; border-radius:10px; background:transparent; box-shadow:none; transform:none; font-size:14px; font-weight:500; }
+    .sg:hover { background:var(--hover); border-color:var(--line); box-shadow:none; transform:none; }
+    .plan-pill { min-height:36px; padding:6px 12px; border-radius:10px; font-size:12px; font-weight:500; box-shadow:none; }
+    .plan-pill .i { display:none; }
+    .sidebar { box-sizing:border-box; overscroll-behavior:contain; scrollbar-width:thin; }
+    @media (max-width:820px) {
+      .sidebar { display:flex; flex-direction:column; overflow-x:hidden; overflow-y:auto !important; height:100vh; height:100dvh; min-height:0; padding-bottom:env(safe-area-inset-bottom); -webkit-overflow-scrolling:touch; }
+      .side-head { flex:0 0 auto; }
+      .ws-bar,.side-actions,.sidebar-ai-controls,.search,.side-foot { flex:0 0 auto; }
+      .sidebar-ai-controls { padding-top:7px; padding-bottom:8px; }
+      .sidebar-ai-controls .neptune-controls { gap:6px; }
+      .sidebar-ai-controls .control-select { padding:6px 9px; }
+      .sidebar-ai-controls .agent-toggle { min-height:34px; }
+      .search { margin-top:8px; }
+      .side-foot { margin-top:12px; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+      .home { gap:clamp(16px,3vh,24px); padding:12px 10px; }
+      .home-top .logo { width:40px; height:40px; margin-bottom:14px; }
+      .home-top h1 { font-size:clamp(24px,6.5vw,30px); }
+      .home-subtitle { font-size:13px; }
+      .sg { min-height:44px; padding:9px 10px; font-size:13.5px; }
+      .plan-pill { max-width:none !important; min-width:0; padding:6px 10px; }
+    }
+
   </style>
 </head>
 <body>
@@ -3057,7 +3089,7 @@
     const pill = $("planPill");
     let cls = "plan-pill", html;
     if (!me.signedIn) {
-      html = icon("sparkles") + '<span class="guest-pill-label"><span class="guest-pill-full">Guest · Chat only</span><span class="guest-pill-short">Guest</span></span>';
+      html = '<span class="guest-pill-label">Guest</span>';
     } else {
       const lowest = Math.min.apply(null, Object.values(me.costs));
       if (me.credits < lowest) cls += " low";
@@ -3745,17 +3777,16 @@
 
   function homeHtml() {
     const name = firstName();
-    const hello = name ? "Hi " + escapeHtml(name) + ", let\u2019s get into it" : "Hi, let\u2019s get into it";
+    const hello = name ? "Hi " + escapeHtml(name) : "How can I help?";
     const row = (ico, label, kind) =>
       '<button class="sg" data-action="suggest" data-kind="' + kind + '">' + icon(ico) + "<span>" + label + "</span></button>";
-    return '<div class="home"><div class="home-top"><svg class="logo"><use href="#logo"/></svg><div class="home-kicker">' + icon("sparkles") + ' YOUR CREATIVE WORKSPACE</div><h1>' + hello + "</h1><p class=\"home-subtitle\">Think clearly. Create boldly. Bring your ideas to life with Neptune.</p></div>" +
+    return '<div class="home"><div class="home-top"><svg class="logo"><use href="#logo"/></svg><h1>' + hello + '</h1><p class="home-subtitle">Ask a question or choose where to start.</p></div>' +
       '<div class="suggest">' +
-      row("headphones", "Start a voice chat", "voice") +
+      row("headphones", "Voice chat", "voice") +
       row("gallery", "Create an image", "image") +
       row("pencil", "Write or edit", "write") +
       "</div></div>";
   }
-
   function messageHtml(m, i) {
     if (m.role === "user") {
       if (editingMsgIndex === i) {

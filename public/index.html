@@ -2706,6 +2706,11 @@
       html = icon("coin") + "<span>" + me.credits + (me.credits === 1 ? " credit" : " credits") + "</span>";
     }
     pill.className = cls;
+    const accessLabel = me.signedIn
+      ? me.credits + (me.credits === 1 ? " credit remaining." : " credits remaining.") + " Open plans and account options."
+      : "Guest access. Chats are temporary and are not saved. Sign in to save chat history and create images.";
+    pill.setAttribute("aria-label", accessLabel);
+    pill.title = accessLabel;
     pill.innerHTML = html;
     if (lastCredits !== null && me.signedIn && me.credits !== lastCredits) {
       pill.classList.add("pop");
@@ -2732,12 +2737,12 @@
     $("avatar").parentElement.parentElement.classList.toggle("signed-in", !!user);
     $("accName").textContent = name;
     $("accBtn").textContent = user ? "Sign out" : "Sign in";
-    let sub = user ? me.credits + (me.credits === 1 ? " credit" : " credits") : "Chat only";
+    let sub = user ? me.credits + (me.credits === 1 ? " credit" : " credits") : "Temporary chat";
     $("accSub").textContent = sub;
     if ($("settingsAvatar")) $("settingsAvatar").textContent = name.charAt(0).toUpperCase();
     if ($("settingsAccountName")) $("settingsAccountName").textContent = name;
     if ($("settingsAccountEmail")) $("settingsAccountEmail").textContent = user && user.email ? user.email : "Not signed in";
-    if ($("settingsAccountStatus")) $("settingsAccountStatus").textContent = user ? "Signed in · " + (me.plan || "free") + " plan" : "Guest access · Chat only";
+    if ($("settingsAccountStatus")) $("settingsAccountStatus").textContent = user ? "Signed in · " + (me.plan || "free") + " plan" : "Guest access · Temporary chats";
     if ($("settingsAccountAction")) $("settingsAccountAction").textContent = user ? "Sign out" : "Sign in";
   }
 

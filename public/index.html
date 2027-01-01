@@ -10,7 +10,7 @@
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#07132d" />
   <meta name="neptune-build" content="ui-20261212-2" />
-  <link rel="icon" type="image/png" href="/1798799432685.png" />
+  <link rel="icon" type="image/png" href="/neptune-logo.png" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -885,7 +885,7 @@
       top:5%;
       left:50%;
       transform:translateX(-50%);
-      background:url("/neptune-emblem.webp?v=ui-20261212-2") center/contain no-repeat;
+      background:url("/neptune-logo.png") center/contain no-repeat;
       opacity:.42;
       filter:drop-shadow(0 0 32px rgba(83,170,255,.42));
       animation:neptune-auth-float 16s ease-in-out infinite alternate;
@@ -2524,7 +2524,7 @@
   <div class="stars"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>
   <div class="splash-intro" id="splashIntro">
     <svg class="splash-fallback" id="splashFallback" viewBox="0 0 36 36" role="presentation" hidden><use href="#logo"></use></svg>
-    <img class="splash-emblem" src="/1798799432685.png" alt="" aria-hidden="true">
+    <img class="splash-emblem" src="/neptune-logo.png" alt="" aria-hidden="true">
   </div>
 </div>
 <script>
@@ -2540,7 +2540,7 @@
   <div class="auth-modal" role="dialog" aria-modal="true" aria-label="Sign in to Neptune">
     <button class="modal-x" data-action="close-auth" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     <aside class="auth-side">
-      <img class="logo" src="/1798799432685.png" alt="Neptune">
+      <img class="logo" src="/neptune-logo.png" alt="Neptune">
       <h2>Deep intelligence. Limitless creation.</h2>
       <ul>
         <li><svg class="i"><use href="#i-chat"/></svg><span>Chat with Neptune, or talk to it out loud</span></li>
@@ -2552,7 +2552,7 @@
     <section class="auth-main">
       <div class="auth-form">
         <div class="auth-brand" aria-label="Neptune AI">
-          <svg class="auth-brand-logo" aria-hidden="true"><use href="#logo"/></svg>
+          <img class="auth-brand-logo" src="/neptune-logo.png" alt="" aria-hidden="true">
           <span>Neptune</span>
         </div>
         <div class="banner" id="authBanner" hidden></div>
@@ -2655,7 +2655,7 @@
 
   <aside class="sidebar" id="sidebar">
     <div class="side-head">
-      <div class="brand"><img class="logo" src="/1798799432685.png" alt="Neptune">Neptune</div>
+      <div class="brand"><img class="logo" src="/neptune-logo.png" alt="Neptune">Neptune</div>
       <button class="icon-btn" data-action="sidebar" data-open="0" aria-label="Close menu"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <div class="ws-bar">
@@ -2700,7 +2700,7 @@
     <header class="topbar">
       <div class="tb-left">
         <button class="icon-btn menu-btn" data-action="sidebar" data-open="1" aria-label="Open menu"><svg class="i"><use href="#i-menu"/></svg></button>
-        <div class="brand"><img class="logo" src="/1798799432685.png" alt="Neptune">Neptune</div>
+        <div class="brand"><img class="logo" src="/neptune-logo.png" alt="Neptune">Neptune</div>
       </div>
       <div class="tb-right">
         <button class="plan-pill" id="planPill" data-action="open-upgrade"></button>
@@ -2748,11 +2748,11 @@
 <!-- Voice chat -->
 <div class="voice" id="voice" data-state="idle" role="dialog" aria-modal="true" aria-label="Voice chat">
   <div class="v-top">
-    <div class="brand"><img class="logo" src="/1798799432685.png" alt="Neptune">Neptune</div>
+    <div class="brand"><img class="logo" src="/neptune-logo.png" alt="Neptune">Neptune</div>
     <button class="icon-btn" data-action="voice-close" aria-label="End voice chat"><svg class="i"><use href="#i-x"/></svg></button>
   </div>
   <div class="v-mid">
-    <button class="orb" id="orb" data-action="voice-orb" aria-label="Tap to send or interrupt"><img class="logo" src="/1798799432685.png" alt="Neptune"></button>
+    <button class="orb" id="orb" data-action="voice-orb" aria-label="Tap to send or interrupt"><img class="logo" src="/neptune-logo.png" alt="Neptune"></button>
     <div class="v-status" id="vStatus">Listening</div>
     <div class="v-line" id="vLine"></div>
   </div>
@@ -3804,7 +3804,7 @@
     const hello = name ? "Hi " + escapeHtml(name) + ", let\u2019s get into it" : "Hi, let\u2019s get into it";
     const row = (ico, label, kind) =>
       '<button class="sg" data-action="suggest" data-kind="' + kind + '">' + icon(ico) + "<span>" + label + "</span></button>";
-    return '<div class="home"><div class="home-top"><img class="logo" src="/1798799432685.png" alt="Neptune"><h1>' + hello + "</h1><p class=\"home-subtitle\">What would you like to work on today?</p></div>" +
+    return '<div class="home"><div class="home-top"><img class="logo" src="/neptune-logo.png" alt="Neptune"><h1>' + hello + "</h1><p class=\"home-subtitle\">What would you like to work on today?</p></div>" +
       '<div class="suggest">' +
       row("headphones", "Start a voice chat", "voice") +
       row("gallery", "Create an image", "image") +
@@ -3898,7 +3898,7 @@
     };
     const row = document.createElement("div");
     row.className = "msg assistant";
-    row.innerHTML = '<div class="bubble"><div class="typing-row"><img class="logo" src="/1798799432685.png" alt="Neptune"><span>' +
+    row.innerHTML = '<div class="bubble"><div class="typing-row"><img class="logo" src="/neptune-logo.png" alt="Neptune"><span>' +
       (useThink && mode === "chat" ? "Thinking it through" : labels[mode]) + '</span><span class="dots"><i></i><i></i><i></i></span></div></div>';
     $("feed").appendChild(row);
     $("feed").scrollTop = $("feed").scrollHeight;
@@ -4062,7 +4062,11 @@
     const history = chat.messages.filter((m) => !m.isError && m.text).slice(-8).map((m) => ({ role: m.role, text: m.text }));
 
     chat.messages.push({
-      role: "user", text: typed,
+      role: "user", text: typed, mode,
+      assistantMode, specialist: specialistMode, agentMode,
+      search: (useSearch || agentMode) && mode === "chat",
+      think: (useThink || assistantMode === "deep") && mode === "chat",
+      systemPrompt: mode === "chat" ? buildSystemPrompt() : "",
       attachments: files.map((a) => ({ name: a.name, kind: a.kind, thumb: a.thumb })),
     });
     input.value = ""; autoGrow();
@@ -4123,14 +4127,25 @@
     const chat = chats.find((c) => c.id === activeChatId);
     if (!chat || !chat.messages[userIdx]) return;
     const userMsg = chat.messages[userIdx];
+    if (userMsg.attachments && userMsg.attachments.length) {
+      toast("This message included files that are no longer available. Attach them again to retry.", "error");
+      return;
+    }
     const prompt = (typeof newText === "string" ? newText.trim() : (userMsg.text || "").trim()) || "Please look at what I attached and tell me what is in it.";
     if (typeof newText === "string" && newText.trim()) userMsg.text = newText.trim();
+    const mode = userMsg.mode || "chat";
+    if (mode !== "chat") {
+      if (!me.signedIn) { openAuth("signin", "Sign in to retry this generation."); return; }
+      if (!me.unlimited && me.credits < (me.costs[mode] || 0)) {
+        openUpgrade("That needs " + me.costs[mode] + " credits and you have " + me.credits + ".");
+        return;
+      }
+    }
     chat.messages = chat.messages.slice(0, userIdx + 1);
     editingMsgIndex = null;
     saveChats();
     renderMessages();
 
-    const mode = activeMode;
     const history = chat.messages.slice(0, userIdx).filter((m) => !m.isError && m.text).slice(-8).map((m) => ({ role: m.role, text: m.text }));
     isGenerating = true;
     $("actionBtn").disabled = true;
@@ -4141,10 +4156,13 @@
         method: "POST",
         body: JSON.stringify({
           prompt, mode, history,
-          systemPrompt: mode === "chat" ? buildSystemPrompt() : "",
+          systemPrompt: mode === "chat" ? (userMsg.systemPrompt || buildSystemPrompt()) : "",
           attachments: [],
-          search: useSearch && mode === "chat",
-          think: useThink && mode === "chat",
+          search: mode === "chat" && (typeof userMsg.search === "boolean" ? userMsg.search : useSearch),
+          think: mode === "chat" && (typeof userMsg.think === "boolean" ? userMsg.think : useThink),
+          assistantMode: userMsg.assistantMode || assistantMode,
+          specialist: userMsg.specialist || specialistMode,
+          agentMode: typeof userMsg.agentMode === "boolean" ? userMsg.agentMode : agentMode,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -4159,12 +4177,19 @@
           mediaPath: data.mediaPath || null,
           sources: data.sources || [], notice: data.notice || "",
         });
+        if (data.mediaUrl && (data.type === "image" || data.type === "gif")) {
+          gallery.unshift({ url: data.mediaUrl, path: data.mediaPath || null, prompt });
+          gallery = gallery.slice(0, 40);
+          accountSet("neptune_gallery", JSON.stringify(gallery));
+          renderGallery();
+        }
       }
     } catch (err) {
       chat.messages.push({ role: "assistant", text: "Could not reach the server. Check your connection and try again.", isError: true });
     } finally {
       isGenerating = false;
       $("actionBtn").disabled = false;
+      if (mode !== "chat") setMode("chat");
       announceGenerationStatus("Neptune has finished responding.");
       saveChats(); renderMessages();
     }

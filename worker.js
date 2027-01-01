@@ -40,6 +40,9 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204 });
 
     if (path === "/api/me" && request.method === "GET") return handleMe(request, env);
+    if (path === "/api/points" && request.method === "GET") return handlePoints(request, env);
+    if (path === "/api/plugins" && request.method === "GET") return handlePlugins(request, env);
+    if (path === "/api/plugins/github/disconnect" && request.method === "POST") return handleGitHubDisconnect(request, env);
     if (path === "/api/chats" && ["GET", "POST", "DELETE"].includes(request.method)) return handleChats(request, env);
     if (path === "/api/memory" && ["GET", "PUT"].includes(request.method)) return handleMemory(request, env);
     if (path === "/api/media-url" && request.method === "POST") return handleMediaUrl(request, env);
@@ -78,6 +81,7 @@ function publicConfig() {
     startCredits: CONFIG.START_CREDITS,
     weeklyCredits: CONFIG.WEEKLY_CREDITS,
     weeklyResetDays: CONFIG.WEEKLY_RESET_DAYS,
+    pricing: { codeBase: 1, deepThink: 1, agentWork: 1, webSearch: 1, attachments: 1, longTask: 1, maximum: 5 },
   };
 }
 
@@ -143,6 +147,95 @@ async function refundCredits(env, userId, amount) {
     "UPDATE neptune_profiles SET credits = credits + ?, updated_at = datetime('now') WHERE id = ? RETURNING credits"
   ).bind(amount, userId).first();
   return row ? row.credits : null;
+}
+
+
+// Server-side metering. Plain chat remains free; coding and higher-compute
+// workflows consume points based on request features, never client-supplied cost.
+function estimateRequestPoints(body) {
+  const codeTask = body.specialist === "developer";
+  const advanced = body.agentMode === true || body.think === true ||
+    body.assistantMode === "deep" || body.search === true;
+  if (!codeTask && !advanced) return 0;
+  let points = codeTask ? 1 : 0;
+  if (body.think === true || body.assistantMode === "deep") points += 1;
+  if (body.agentMode === true) points += 1;
+  if (body.search === true) points += 1;
+  if (Array.isArray(body.attachments) && body.attachments.length) points += 1;
+  if (typeof body.prompt === "string" && body.prompt.length > 1800) points += 1;
+  return Math.min(5, points);
+}
+
+async function handlePoints(request, env) {
+  const user = await getUser(request, env);
+  if (!user) return jsonResponse({ error: "Sign in to view your points." }, 401);
+  const profile = await ensureProfile(env, user);
+  const current = await refreshWeeklyCredits(env, user.id);
+  const rows = await env.NEPTUNE_DB.prepare(
+    "SELECT delta, reason, metadata, created_at FROM neptune_points_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 30"
+  ).bind(user.id).all();
+  return jsonResponse({
+    points: current ? current.credits : profile.credits,
+    weeklyAllowance: CONFIG.WEEKLY_CREDITS,
+    resetAt: profile.credits_reset_at,
+    history: (rows.results || []).map((row) => ({
+      delta: row.delta, reason: row.reason, createdAt: row.created_at,
+      metadata: (() => { try { return JSON.parse(row.metadata || "{}"); } catch { return {}; } })(),
+    })),
+    pricing: publicConfig().pricing,
+  });
+}
+
+async function handlePlugins(request, env) {
+  const user = await getUser(request, env);
+  if (!user) return jsonResponse({ error: "Sign in to manage integrations." }, 401);
+  const rows = await env.NEPTUNE_DB.prepare(
+    "SELECT provider, provider_username, scopes, created_at, updated_at FROM neptune_plugin_connections WHERE user_id = ? ORDER BY provider"
+  ).bind(user.id).all();
+  const connected = new Map((rows.results || []).map((row) => [row.provider, row]));
+  return jsonResponse({
+    plugins: [{
+      id: "github", name: "GitHub", category: "Development",
+      status: connected.has("github") ? "connected" : "not_connected",
+      account: connected.get("github")?.provider_username || null,
+      scopes: connected.get("github")?.scopes || "",
+      capabilities: ["Browse repositories", "Read files", "Inspect branches and pull requests"],
+    }],
+    githubOAuthConfigured: !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET && env.PLUGIN_TOKEN_ENCRYPTION_KEY),
+  });
+}
+
+async function handleGitHubDisconnect(request, env) {
+  const user = await getUser(request, env);
+  if (!user) return jsonResponse({ error: "Sign in to manage integrations." }, 401);
+  await env.NEPTUNE_DB.prepare(
+    "DELETE FROM neptune_plugin_connections WHERE user_id = ? AND provider = 'github'"
+  ).bind(user.id).run();
+  return jsonResponse({ disconnected: true });
+}
+
+async function chargeRequestPoints(env, userId, points, requestId) {
+  if (!points) return { charged: 0, balance: null };
+  const balance = await spendCredits(env, userId, points);
+  if (balance === null) return null;
+  try {
+    await env.NEPTUNE_DB.prepare(
+      "INSERT INTO neptune_points_ledger (id, user_id, delta, reason, request_id, metadata) VALUES (?, ?, ?, 'ai_request', ?, ?)"
+    ).bind(crypto.randomUUID(), userId, -points, requestId, JSON.stringify({ points })).run();
+  } catch (error) {
+    await refundCredits(env, userId, points);
+    throw error;
+  }
+  return { charged: points, balance };
+}
+
+async function refundRequestPoints(env, userId, points, requestId) {
+  if (!points) return;
+  const balance = await refundCredits(env, userId, points);
+  await env.NEPTUNE_DB.prepare(
+    "INSERT INTO neptune_points_ledger (id, user_id, delta, reason, request_id, metadata) VALUES (?, ?, ?, 'request_refund', ?, ?)"
+  ).bind(crypto.randomUUID(), userId, points, requestId + ":refund", JSON.stringify({ refundedRequest: requestId })).run();
+  return balance;
 }
 
 function describeAccess(profile) {
@@ -477,6 +570,23 @@ async function handleGenerate(request, env) {
     if (mode === "chat") {
       const guestGate = await gateGuestChat(request, env);
       if (guestGate instanceof Response) return guestGate;
+      const auth = guestGate ? null : await checkUser(request, env);
+      const user = auth?.user || null;
+      const requestId = crypto.randomUUID();
+      let charge = null;
+      if (user) {
+        const profile = await ensureProfile(env, user);
+        await refreshWeeklyCredits(env, user.id);
+        const points = estimateRequestPoints(body);
+        charge = await chargeRequestPoints(env, user.id, points, requestId);
+        if (!charge) {
+          const latest = await env.NEPTUNE_DB.prepare("SELECT credits FROM neptune_profiles WHERE id = ?").bind(user.id).first();
+          return jsonResponse({
+            error: "You do not have enough points for this task. Choose a lighter mode or earn more points.",
+            code: "INSUFFICIENT_POINTS", requiredPoints: points, credits: latest?.credits || 0,
+          }, 402);
+        }
+      }
       try {
         const response = await handleChat(env, {
           prompt,
@@ -490,12 +600,19 @@ async function handleGenerate(request, env) {
           specialist: ["general","scholar","developer","researcher","creator","analyst","business"].includes(body.specialist)?body.specialist:"general",
           agentMode: body.agentMode===true,
         });
-        if (guestGate && !response.ok) {
-          await refundGuestUsage(env, guestGate.guestKey, guestGate.windowStartedAt);
+        if (!response.ok) {
+          if (guestGate) await refundGuestUsage(env, guestGate.guestKey, guestGate.windowStartedAt);
+          if (user && charge?.charged) await refundRequestPoints(env, user.id, charge.charged, requestId);
+        }
+        if (user) {
+          const payload = await response.json().catch(() => ({}));
+          const latest = await env.NEPTUNE_DB.prepare("SELECT credits FROM neptune_profiles WHERE id = ?").bind(user.id).first();
+          return jsonResponse({ ...payload, credits: latest?.credits ?? charge?.balance, chargedPoints: response.ok ? charge?.charged || 0 : 0 }, response.status);
         }
         return response;
       } catch (error) {
         if (guestGate) await refundGuestUsage(env, guestGate.guestKey, guestGate.windowStartedAt);
+        if (user && charge?.charged) await refundRequestPoints(env, user.id, charge.charged, requestId);
         throw error;
       }
     }

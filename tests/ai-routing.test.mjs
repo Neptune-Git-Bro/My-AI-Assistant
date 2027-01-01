@@ -943,3 +943,72 @@ test("media URL signing rejects traversal-like and cross-account paths before st
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("combined voice refunds its daily allowance when speech generation fails", async () => {
+  const db = voiceTestDatabase();
+  let geminiCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    if (String(url).includes("generativelanguage.googleapis.com")) {
+      geminiCalls += 1;
+      if (geminiCalls === 1) {
+        return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ heard: "Hello", reply: "Hi there." }) }] } }] });
+      }
+      return json({ error: { message: "TTS temporarily unavailable" } }, 503);
+    }
+    throw new Error("Unexpected provider request: " + String(url));
+  };
+  try {
+    const response = await worker.fetch(new Request("https://neptune.test/api/voice", {
+      method: "POST",
+      headers: { Authorization: "Bearer test-user-token", "Content-Type": "application/json" },
+      body: JSON.stringify({ audio: "AAAA", mime: "audio/wav" }),
+    }), { ...env, NEPTUNE_DB: db });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.heard, "Hello");
+    assert.equal(body.reply, "Hi there.");
+    assert.equal(body.audio, null);
+    assert.equal(body.remaining, 25);
+    assert.match(body.ttsError, /temporarily unavailable/);
+    const refund = db.runCalls.find((call) => call.sql.includes("UPDATE neptune_voice_usage"));
+    assert.ok(refund, "failed combined voice speech must refund its reserved request");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("combined voice handles thrown speech errors and refunds its daily allowance", async () => {
+  const db = voiceTestDatabase();
+  let geminiCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/auth/v1/user")) return authResponse();
+    if (String(url).includes("generativelanguage.googleapis.com")) {
+      geminiCalls += 1;
+      if (geminiCalls === 1) {
+        return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ heard: "Hello", reply: "Hi there." }) }] } }] });
+      }
+      throw new Error("TTS network failure");
+    }
+    throw new Error("Unexpected provider request: " + String(url));
+  };
+  try {
+    const response = await worker.fetch(new Request("https://neptune.test/api/voice", {
+      method: "POST",
+      headers: { Authorization: "Bearer test-user-token", "Content-Type": "application/json" },
+      body: JSON.stringify({ audio: "AAAA", mime: "audio/wav" }),
+    }), { ...env, NEPTUNE_DB: db });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.heard, "Hello");
+    assert.equal(body.reply, "Hi there.");
+    assert.equal(body.audio, null);
+    assert.equal(body.remaining, 25);
+    assert.match(body.ttsError, /temporarily unavailable/);
+    const refund = db.runCalls.find((call) => call.sql.includes("UPDATE neptune_voice_usage"));
+    assert.ok(refund, "thrown combined voice speech must refund its reserved request");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

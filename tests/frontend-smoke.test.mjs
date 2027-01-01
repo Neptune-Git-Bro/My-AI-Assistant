@@ -509,3 +509,33 @@ test("all literal DOM ID lookups resolve to an element in the page", () => {
   const references = new Set([...html.matchAll(/\$\("([^"]+)"\)/g)].map((match) => match[1]));
   for (const id of references) assert.ok(ids.has(id), "missing DOM element ID: " + id);
 });
+
+test("main inline browser script parses before deployment", async () => {
+  const { Script } = await import("node:vm");
+  const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+    .map((match) => match[1]).filter((source) => source.trim());
+  assert.ok(scripts.length >= 2, "expected the application script");
+  assert.doesNotThrow(() => new Script(scripts[scripts.length - 1]), "application script must be valid JavaScript");
+});
+
+test("guest workspace renders before authentication network requests", () => {
+  const start = html.indexOf("async function boot()");
+  const end = html.indexOf("boot().catch", start);
+  const boot = html.slice(start, end);
+  const initialRender = boot.indexOf("renderWorkspaces(); renderChatList(); renderMessages();");
+  const authRequest = boot.indexOf("sb.auth.getSession()");
+  assert.ok(initialRender >= 0 && authRequest > initialRender, "initial UI must render before auth lookup");
+  assert.match(boot, /Promise\\.race\\(\\[/);
+  assert.match(boot, /sleep\\(8000\\)/);
+});
+
+test("home screen offers four useful working entry points with descriptions", () => {
+  const start = html.indexOf("function homeHtml()");
+  const end = html.indexOf("function messageHtml", start);
+  const home = html.slice(start, end);
+  for (const label of ["Start a conversation", "Talk to Neptune", "Create an image", "Write or edit"]) {
+    assert.ok(home.includes(label), "missing home action: " + label);
+  }
+  assert.match(home, /data-action="suggest"/);
+  assert.match(home, /sg-copy/);
+});

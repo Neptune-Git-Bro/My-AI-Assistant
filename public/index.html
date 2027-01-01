@@ -3176,7 +3176,7 @@
     const allowance = me.weeklyCredits || me.startCredits || 15;
     const status = me.signedIn
       ? '<div class="status">' + icon("coin") + "<span>You have " + me.credits + (me.credits === 1 ? " credit" : " credits") + " remaining.</span></div>"
-      : '<div class="status"><span>Create a free account to receive " + allowance + " credits.</span></div>";
+      : '<div class="status"><span>Create a free account to receive ' + allowance + ' credits.</span></div>';
     const note = upgradeNote ? '<div class="banner">' + escapeHtml(upgradeNote) + "</div>" : "";
     const signup = !me.signedIn
       ? '<button class="btn btn-primary" data-action="open-auth">Create free account</button>'

@@ -2756,10 +2756,8 @@
     <button class="row-item" data-action="toggle-search"><span class="ico"><svg class="i"><use href="#i-globe"/></svg></span><span><b>Web search</b><small>Answer with fresh results from the web</small></span><span class="switch" id="swSearch"></span></button>
     <button class="row-item" data-action="toggle-think"><span class="ico"><svg class="i"><use href="#i-bulb"/></svg></span><span><b>Think harder</b><small>Slower, for tricky questions</small></span><span class="switch" id="swThink"></span></button>
     <p class="sheet-label">Create</p>
-    <button class="row-item" data-action="create" data-mode="image"><span class="ico"><svg class="i"><use href="#i-gallery"/></svg></span><span><b>Create images</b><small>Describe it and Neptune draws it</small></span><span class="chip" data-cost="image">1</span></button>
-    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-video"/></svg></span><span><b>Create videos</b><small>Media provider setup required</small></span></button>
-    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-music"/></svg></span><span><b>Create music</b><small>Media provider setup required</small></span></button>
-    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-gif"/></svg></span><span><b>Create GIFs</b><small>Media provider setup required</small></span></button>
+    <p class="sheet-label">Workspace</p>
+    <button class="row-item" type="button" data-action="suggest" data-kind="code"><span class="ico"><svg class="i"><use href="#i-file"/></svg></span><span><b>Code with Neptune</b><small>Plan, write, debug and review code</small></span></button>
   </div>
 </div>
 
@@ -3144,7 +3142,7 @@
     pill.className = cls;
     const accessLabel = me.signedIn
       ? me.credits + (me.credits === 1 ? " credit remaining." : " credits remaining.") + " Open plans and account options."
-      : "Guest access. Chats are temporary and are not saved. Sign in to save chat history and create images.";
+      : "Guest access. Chats are temporary and are not saved. Sign in to save chat history.";
     pill.setAttribute("aria-label", accessLabel);
     pill.title = accessLabel;
     pill.innerHTML = html;
@@ -3902,7 +3900,7 @@
       '<div class="home-section"><div class="home-section-title">Get started</div><div class="suggest">' +
       card("chat", "Start a conversation", "Ask anything and work through it.", "chat") +
       card("headphones", "Start a voice chat", "Have a hands-free voice chat.", "voice") +
-      card("gallery", "Create an image", "Turn a description into an image.", "image") +
+      card("file", "Code with Neptune", "Plan, write, debug and review code.", "code") +
       card("pencil", "Write or edit", "Draft, improve, or rewrite text.", "write") +
       '</div></div></div>';
   }
@@ -4003,7 +4001,7 @@
     $("galleryCount").textContent = gallery.length;
     $("galleryGrid").innerHTML = gallery.length
       ? gallery.map((g, i) => '<div class="g-card"><button type="button" class="g-preview" data-action="gallery-preview" data-i="' + i + '" aria-label="Preview created media"><img src="' + escapeHtml(g.url) + '" alt="" loading="lazy" /></button><p>' + escapeHtml(g.prompt) + "</p></div>").join("")
-      : '<p class="g-empty">Nothing here yet. Images and GIFs you create will appear here.</p>';
+      : '<p class="g-empty">Your previous generated media will appear here.</p>';
   }
 
   // ==========================================================================
@@ -4138,9 +4136,7 @@
     const typed = input.value.trim();
     const files = attachments.slice();
     if (!typed && !files.length) return;
-    let mode = activeMode;
-    const imageIntent=mode==="chat"&&/\b(create|generate|draw|make|design|produce)\b[\s\S]{0,80}\b(image|picture|illustration|artwork|wallpaper|logo)\b/i.test(typed);
-    if(imageIntent){mode="image";setMode("image");}
+    const mode = "chat";
 
     if (mode !== "chat") {
       if (!me.signedIn) { openAuth("signup", "Create a free account to generate " + NOUN[mode] + "."); return; }
@@ -4923,8 +4919,19 @@
   function suggest(kind) {
     if (kind === "chat") createNewChat();
     else if (kind === "voice") openVoice();
-    else if (["image", "music", "video", "gif"].includes(kind)) selectMode(kind);
-    else {
+    else if (kind === "code") {
+      specialistMode = "developer";
+      agentMode = true;
+      activeWorkspaceId = "ws_code";
+      accountSet("neptune_specialist", specialistMode);
+      accountSet("neptune_agent_mode", "1");
+      saveWorkspaces();
+      renderNeptuneControls();
+      createNewChat();
+      $("promptInput").value = "Help me plan, build, debug or review a software project.";
+      autoGrow(); updateAction(); $("promptInput").focus();
+      toast("Code workspace ready.", "ok");
+    } else {
       const input = $("promptInput");
       input.value = "Help me write ";
       autoGrow(); updateAction();

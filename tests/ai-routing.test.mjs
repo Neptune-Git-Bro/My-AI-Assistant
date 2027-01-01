@@ -40,6 +40,7 @@ const env = {
   SUPABASE_SERVICE_ROLE_KEY: "dummy",
   GEMINI_API_KEY: "test-gemini-key",
   OPENAI_API_KEY: "test-openai-key",
+  NEPTUNE_DB: mockD1(),
 };
 
 test("Gemini remains the primary provider when it succeeds", async () => {

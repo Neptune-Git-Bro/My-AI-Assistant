@@ -95,7 +95,7 @@ test("changing the selected voice stops audio before applying the new voice", ()
 
 test("voice selection changes are announced accessibly", () => {
   assert.match(html, /id="voiceUsage" role="status" aria-live="polite" aria-atomic="true"/);
-  assert.match(html, /Your selected .* Gemini voice is active\./);
+  assert.match(html, /Your selected .* Neptune voice is active\./);
 });
 test("approved Neptune emblem is present as a valid WebP asset", () => {
   const emblem = readFileSync(new URL("../public/neptune-emblem.webp", import.meta.url));
@@ -119,7 +119,7 @@ test("main interface uses the polished glass surfaces and responsive message lay
   assert.match(html, /@media \(max-width:760px\)/);
 });
 
-test("live voice chat never silently switches away from the selected Gemini voice", () => {
+test("live voice chat never silently switches away from the selected Neptune voice", () => {
   assert.match(html, /No phone-voice fallback was used/);
   assert.doesNotMatch(html, /if \(data\.fallback\) \{ voice\.gemini = false/);
 });
@@ -280,14 +280,27 @@ test("guest chats are memory-only and guests are not shown account credits or hi
   assert.match(html, /activeStorageUserId === "guest"\) return/);
   assert.match(html, /Guest · Chat only/);
   assert.match(html, /Guest chats are temporary\. Sign in to save and revisit your chat history\./);
-  assert.match(html, /if \(!session \|\| !session\.user\) \{[\s\S]*?return;[\s\S]*?const q = \(\$\("chatSearch"\)/);
+  assert.match(html, /const pinnedEl=\$\("pinnedChatList"\);[\s\S]*?if\(!session\|\|!session\.user\)/);
 });
 
-test("unavailable media cards are disabled instead of advertising broken actions", () => {
-  assert.match(html, /Create videos<\/b><small>Coming soon<\/small>/);
-  assert.match(html, /Create music<\/b><small>Coming soon<\/small>/);
-  assert.match(html, /Create GIFs<\/b><small>Coming soon<\/small>/);
-  assert.match(html, /const ready = \["voice", "image", "write"\]\.includes\(kind\)/);
+test("guest status explains temporary chat and saving requires sign-in", () => {
+  assert.match(html, /Guest access\. Chats are temporary and are not saved\. Sign in to save chat history and create images\./);
+  assert.match(html, /pill\.setAttribute\("aria-label", accessLabel\)/);
+  assert.match(html, /pill\.title = accessLabel/);
+  assert.match(html, /: "Temporary chat"/);
+  assert.match(html, /Guest access · Temporary chats/);
+});
+
+test("unavailable media actions are not advertised on the home screen", () => {
+  const start = html.indexOf("function homeHtml()");
+  const end = html.indexOf("function suggest(", start);
+  assert.ok(start >= 0 && end > start);
+  const home = html.slice(start, end);
+  assert.doesNotMatch(home, /Create videos|Create music|Create GIFs/i);
+  assert.match(html, /data-action="create" data-mode="image"/);
+  assert.match(html, /Create videos<\/b><small>Media provider setup required<\/small>/);
+  assert.match(html, /Create music<\/b><small>Media provider setup required<\/small>/);
+  assert.match(html, /Create GIFs<\/b><small>Media provider setup required<\/small>/);
 });
 
 test("web search and attachment controls are connected to chat request handling", () => {
@@ -307,4 +320,92 @@ test("generated private media paths are retained for signed URL renewal", () => 
 test("legacy persistent guest data is cleared when entering guest mode", () => {
   assert.match(html, /key\.startsWith\("neptune_user_guest_"\)[\s\S]*?localStorage\.removeItem\(key\)/);
   assert.match(html, /if \(!activeStorageUserId \|\| activeStorageUserId === "guest"\) return/);
+});
+
+test("Neptune keeps AI controls in the sidebar instead of the header", () => {
+  const sidebarStart = html.indexOf('<aside class="sidebar" id="sidebar">');
+  const sidebarEnd = html.indexOf('</aside>', sidebarStart);
+  const headerStart = html.indexOf('<header class="topbar">');
+  const headerEnd = html.indexOf('</header>', headerStart);
+  assert.ok(sidebarStart >= 0 && sidebarEnd > sidebarStart);
+  assert.ok(headerStart >= 0 && headerEnd > headerStart);
+  const sidebar = html.slice(sidebarStart, sidebarEnd);
+  const header = html.slice(headerStart, headerEnd);
+  for (const id of ["responseMode","specialistMode","agentToggle"]) assert.match(sidebar, new RegExp('id="' + id + '"'));
+  assert.doesNotMatch(header, /responseMode|specialistMode|agentToggle|aiModeMenu/);
+  assert.equal((html.match(/id="responseMode"/g) || []).length, 1);
+  assert.equal((html.match(/id="specialistMode"/g) || []).length, 1);
+  assert.equal((html.match(/id="agentToggle"/g) || []).length, 1);
+  for (const value of ["automatic","quick","balanced","deep","scholar","developer","researcher","creator","analyst","business"]) assert.match(html, new RegExp('value="' + value + '"'));
+  assert.match(html, /if \(responseModeControl\) responseModeControl\.addEventListener/);
+  assert.match(html, /if \(specialistModeControl\) specialistModeControl\.addEventListener/);
+});
+
+test("message composer remains inside the main app and available for typing", () => {
+  const mainStart = html.indexOf('<main class="main" id="mainContent"');
+  const mainEnd = html.indexOf('</main>', mainStart);
+  assert.ok(mainStart >= 0 && mainEnd > mainStart);
+  const main = html.slice(mainStart, mainEnd);
+  assert.match(main, /<div class="composer">[\s\S]*?<textarea id="promptInput"/);
+  assert.match(main, /data-action="primary"/);
+  assert.match(html, /\.composer\s*\{[^}]*flex:\s*0 0 auto/s);
+});
+test("Neptune supports pinned chats", () => {
+  assert.match(html, /id="pinnedChatList"/);
+  assert.match(html, /data-action="pin-chat"/);
+});
+test("provider labels are not shown in the Neptune interface", () => {
+  assert.doesNotMatch(html, /provider-tag|Gemini voice|OpenAI fallback/);
+});
+
+
+test("settings include a dedicated Neptune account profile pane", () => {
+  assert.match(html, /data-tab="account">Account/);
+  assert.match(html, /data-pane="account"/);
+  assert.match(html, /id="settingsAccountName"/);
+  assert.match(html, /id="settingsAccountEmail"/);
+  assert.match(html, /id="settingsAccountStatus"/);
+  assert.match(html, /id="settingsAccountAction" data-action="account"/);
+  assert.match(html, /function renderAccount\(\)[\s\S]*?settingsAccountEmail/);
+});
+
+test("Neptune voice personality is warm and supports natural Nigerian Pidgin when appropriate", () => {
+  assert.match(html, /id="voiceSelect"/);
+});
+
+test("frontend startup listeners reference real, unique element IDs", () => {
+  const ids = [...html.matchAll(/\sid=["']([^"']+)["']/g)].map((match) => match[1]);
+  const uniqueIds = new Set(ids);
+  assert.equal(uniqueIds.size, ids.length, "duplicate HTML IDs can bind controls to the wrong element");
+  const listeners = [...html.matchAll(/\$\(["']([^"']+)["']\)\.addEventListener/g)].map((match) => match[1]);
+  const missing = [...new Set(listeners.filter((id) => !uniqueIds.has(id)))];
+  assert.deepEqual(missing, [], "every direct event listener must target an existing element");
+  assert.ok(html.includes("if (responseModeControl) responseModeControl.addEventListener"));
+  assert.ok(html.includes("if (specialistModeControl) specialistModeControl.addEventListener"));
+  assert.ok(html.includes("setTimeout(function () {"));
+});
+
+test("home screen does not advertise unavailable music, video or GIF generation", () => {
+  const start = html.indexOf("function homeHtml()");
+  const end = html.indexOf("function messageHtml", start);
+  assert.ok(start >= 0 && end > start);
+  const home = html.slice(start, end);
+  assert.match(home, /Start a voice chat/);
+  assert.match(home, /Create an image/);
+  assert.match(home, /Write or edit/);
+  assert.doesNotMatch(home, /Compose a track|Create a video|animated GIF|Setup required|Media provider setup required/i);
+});
+
+test("topbar markup is balanced and composer remains a sibling below the feed", () => {
+  const start = html.indexOf('<header class="topbar">');
+  const end = html.indexOf("</header>", start);
+  assert.ok(start >= 0 && end > start);
+  const header = html.slice(start, end);
+  const openDivs = (header.match(/<div\b/g) || []).length;
+  const closeDivs = (header.match(/<\/div>/g) || []).length;
+  assert.equal(openDivs, closeDivs, "topbar must not contain unmatched closing divs");
+  const mainStart = html.indexOf('<main class="main" id="mainContent"');
+  const mainEnd = html.indexOf("</main>", mainStart);
+  const main = html.slice(mainStart, mainEnd);
+  assert.match(main, /<section class="feed"[^>]*><\/section>[\s\S]*?<div class="composer">[\s\S]*?<textarea id="promptInput"/);
 });

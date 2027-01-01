@@ -2,8 +2,25 @@
   "name": "my-ai-assistant",
   "main": "worker.js",
   "compatibility_date": "2026-12-05",
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "NEPTUNE_DB",
+        "database_name": "neptune-ai-preview",
+        "database_id": "0e81a1ca-2e32-45ba-abf4-b13841c414d5"
+      }
+    ]
+  },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "NEPTUNE_DB",
+      "database_name": "neptune-ai-db",
+      "database_id": "d08a82f5-4b78-419e-9d08-43758f36fef1",
+      "migrations_dir": "migrations/d1"
+    }
+  ]
 }

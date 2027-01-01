@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Neptune: Deep intelligence. Limitless creation.</title>
-  <meta name="description" content="Neptune is an AI studio. Chat with Neptune, then create images, music, video and GIFs from the same prompt box." />
+  <meta name="description" content="Neptune is your AI workspace for conversations, image creation, voice and writing." />
   <meta property="og:title" content="Neptune AI Studio" />
   <meta property="og:description" content="Deep intelligence. Limitless creation." />
   <meta property="og:type" content="website" />
@@ -321,8 +321,6 @@
     .sources a { max-width: 100%; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 12.5px; color: var(--text-2); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sources a:hover { color: var(--accent); border-color: var(--accent); }
     .notice { margin-top: 8px; font-size: 13px; color: var(--text-3); }
-    .provider-tag { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 9px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
-    .provider-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
     .msg-actions { display: flex; gap: 2px; margin: 6px 0 0 -8px; }
     .msg-actions button { width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent; color: var(--text-3); display: grid; place-items: center; transition: background 0.2s, color 0.2s; }
     .msg-actions button:hover { background: var(--hover); color: var(--text); }
@@ -733,6 +731,15 @@
     }
 
 
+    .neptune-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 4px 8px}
+    .control-select{display:flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text-2);font-size:11px}
+    .control-select select{max-width:130px;min-width:0;border:0;background:transparent;color:var(--text);font-size:12px;font-weight:600}
+    .control-select option{background:var(--surface-solid);color:var(--text)}
+    .agent-toggle{min-height:34px;padding:6px 11px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text-2);font-size:12px;font-weight:700}
+    .agent-toggle[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+    .pinned-list:empty{display:none}.chat-item{gap:6px}.chat-item>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .chat-pin{width:28px;height:28px;flex:0 0 28px;border:0;border-radius:8px;background:transparent;color:var(--text-3)}.chat-pin.active{background:var(--accent-soft);color:var(--accent)}
+    @media(max-width:760px){.neptune-controls{gap:5px}.control-select{flex:1;justify-content:space-between;padding:7px 8px}.control-select select{max-width:110px}.agent-toggle{min-height:38px}}
     .skip-link {
       position:fixed; z-index:300; top:12px; left:12px;
       padding:10px 14px; border-radius:10px;
@@ -744,6 +751,11 @@
     #mainContent:focus { outline:none; }
 
 
+    .account-profile-card{display:flex;align-items:center;gap:13px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface-2);margin:14px 0}
+    .account-profile-card .avatar{width:46px;height:46px;flex:0 0 46px;font-size:18px}
+    .account-profile-meta{display:flex;min-width:0;flex-direction:column;gap:3px}
+    .account-profile-meta b{font-size:14px;color:var(--text);overflow-wrap:anywhere}
+    .account-profile-meta small{font-size:12px;color:var(--text-2);overflow-wrap:anywhere}
     .sr-only {
       position:absolute !important; width:1px !important; height:1px !important;
       padding:0 !important; margin:-1px !important; overflow:hidden !important;
@@ -1761,6 +1773,255 @@
       }
     }
 
+  
+    /* MOBILE WIDTH FIX: keep header and AI controls inside narrow phone viewports. */
+    @media (max-width: 600px) {
+      .topbar {
+        gap: 5px;
+        padding-left: max(8px, env(safe-area-inset-left));
+        padding-right: max(8px, env(safe-area-inset-right));
+      }
+      .tb-left { flex: 1 1 auto; min-width: 0; }
+      .tb-right { flex: 0 0 auto; min-width: 0; }
+      .tb-right .plan-pill {
+        flex: 0 1 auto;
+        width: auto;
+        max-width: clamp(72px, 25vw, 104px);
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .neptune-controls {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+        min-width: 0;
+        gap: 7px;
+      }
+      .neptune-controls .control-select {
+        width: 100%;
+        min-width: 0;
+        min-height: 42px;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 11px;
+        font-size: 12px;
+      }
+      .neptune-controls .control-select select {
+        flex: 0 1 auto;
+        width: auto;
+        max-width: 62%;
+        min-width: 0;
+        text-align: right;
+      }
+      .neptune-controls .agent-toggle {
+        justify-self: start;
+        max-width: 100%;
+      }
+    }
+    @media (max-width: 380px) {
+      .tb-left .brand { font-size: 15px; }
+      .tb-right .plan-pill { max-width: 72px; }
+      .neptune-controls .control-select { padding-left: 9px; padding-right: 9px; }
+    }
+
+
+    /* Neptune mobile layout: real responsive structure, not clipped desktop controls. */
+    @media screen and (max-width: 600px) {
+      html, body, #app, .app, .main { width:100%; max-width:100%; min-width:0; }
+      body { overflow-x:hidden; }
+      .app { height:100dvh; min-height:100dvh; overflow:hidden; }
+      .main { height:100dvh; min-height:0; }
+      .topbar {
+        height:58px; min-height:58px; flex:0 0 58px;
+        padding:0 10px; gap:8px; width:100%; min-width:0;
+      }
+      .tb-left { flex:1 1 auto; min-width:0; gap:5px; }
+      .tb-left .brand { min-width:0; font-size:18px; }
+      .topbar .menu-btn { width:38px; min-width:38px; height:42px; }
+      .tb-right { flex:0 0 auto; min-width:0; gap:5px; }
+      .tb-right .plan-pill {
+        display:inline-flex; width:auto; min-width:0;
+        max-width:clamp(82px, 27vw, 124px);
+        padding:7px 9px; gap:5px; font-size:11px;
+        overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+      }
+      .tb-right .icon-btn { width:38px; min-width:38px; height:42px; }
+      .feed {
+        flex:1 1 auto; min-height:0; width:100%; max-width:none;
+        margin:0; padding:8px 14px 12px; gap:14px;
+        overflow-x:hidden; overflow-y:auto;
+      }
+      .home { width:100%; min-width:0; flex:0 0 auto; gap:14px; }
+      .home-top {
+        width:100%; margin:0; padding:clamp(12px, 3vh, 24px) 4px 0;
+      }
+      .home-top .logo { width:48px; height:48px; margin-bottom:10px; }
+      .home-kicker {
+        max-width:100%; margin-bottom:10px; padding:6px 9px;
+        font-size:9px; letter-spacing:.1em; white-space:normal;
+      }
+      .home-top h1 { max-width:18ch; font-size:clamp(25px, 7.2vw, 34px); line-height:1.12; }
+      .home-subtitle { max-width:32ch; margin-top:8px; font-size:13.5px; line-height:1.45; }
+      .suggest {
+        width:100%; max-width:none; grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:8px; padding:0 0 4px;
+      }
+      .sg {
+        min-width:0; min-height:62px; padding:10px;
+        gap:8px; border-radius:14px; font-size:12.5px; line-height:1.3;
+        overflow-wrap:anywhere;
+      }
+      .sg .i { width:19px; height:19px; flex:0 0 19px; }
+      .composer {
+        flex:0 0 auto; width:100%; min-width:0;
+        padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+      }
+      .composer::before { inset:-12px 0 0; }
+      .neptune-controls {
+        display:grid !important;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        align-items:stretch; gap:7px; width:100%; min-width:0;
+        padding:0 0 8px;
+      }
+      .neptune-controls .control-select {
+        display:flex; flex-direction:column; align-items:stretch;
+        justify-content:center; gap:4px; min-width:0; width:100%;
+        min-height:57px; padding:7px 9px;
+        border-radius:12px; font-size:10px; line-height:1.2;
+      }
+      .neptune-controls .control-select span {
+        display:block; color:var(--text-3); font-size:10px;
+      }
+      .neptune-controls .control-select select {
+        display:block; width:100%; max-width:100%; min-width:0;
+        padding:0; font-size:12px; text-align:left;
+        text-overflow:ellipsis;
+      }
+      .neptune-controls .agent-toggle {
+        grid-column:1 / -1; justify-self:stretch; width:100%;
+        min-height:40px; max-width:none; padding:8px 12px;
+        text-align:center;
+      }
+      .pill { width:100%; min-width:0; gap:4px; padding:5px; }
+      .pill textarea { min-width:0; width:100%; font-size:15px; }
+      .pill .round { width:42px; min-width:42px; height:42px; flex:0 0 42px; }
+      .chips-row { max-width:100%; overflow-x:auto; }
+      .msg, .bubble, .msg-content { min-width:0; max-width:100%; }
+      .media { max-width:100%; }
+    }
+    @media screen and (max-width:380px) {
+      .topbar { padding-left:7px; padding-right:7px; gap:4px; }
+      .tb-left .brand { font-size:16px; }
+      .tb-right .plan-pill { max-width:78px; padding:6px 7px; }
+      .feed { padding-left:10px; padding-right:10px; }
+      .suggest { gap:6px; }
+      .sg { min-height:58px; padding:8px; gap:6px; font-size:11.5px; }
+      .composer { padding-left:7px; padding-right:7px; }
+      .neptune-controls { gap:6px; }
+      .neptune-controls .control-select { padding:7px; }
+    }
+
+
+    /* Keep AI mode controls tucked into a compact header menu. */
+    .ai-mode-menu { position:relative; flex:0 0 auto; }
+    .ai-mode-trigger { list-style:none; cursor:pointer; }
+    .ai-mode-trigger::-webkit-details-marker { display:none; }
+    .ai-mode-menu[open] .ai-mode-trigger { background:var(--surface-2); border-color:var(--line-strong); }
+    .ai-mode-panel {
+      position:absolute; z-index:80; top:calc(100% + 10px); right:0;
+      width:min(290px, calc(100vw - 24px)); padding:14px;
+      border:1px solid var(--line); border-radius:17px;
+      background:var(--surface-solid); box-shadow:0 18px 48px rgba(0,0,0,.32);
+    }
+    .ai-mode-heading { margin:0 0 10px; color:var(--text); font-size:13px; font-weight:750; }
+    .ai-mode-panel .neptune-controls {
+      display:flex !important; flex-direction:column; align-items:stretch;
+      gap:9px; width:100%; min-width:0; padding:0;
+    }
+    .ai-mode-panel .control-select {
+      display:flex; flex-direction:column; align-items:stretch; gap:5px;
+      width:100%; min-width:0; min-height:0; padding:9px 10px;
+    }
+    .ai-mode-panel .control-select span { font-size:11px; color:var(--text-3); }
+    .ai-mode-panel .control-select select { width:100%; max-width:none; min-width:0; text-align:left; }
+    .ai-mode-panel .agent-toggle { width:100%; min-height:40px; }
+    @media(max-width:600px) {
+      .ai-mode-panel { top:calc(100% + 8px); }
+      .ai-mode-panel .neptune-controls { grid-template-columns:minmax(0,1fr); }
+    }
+
+
+    /* Clean, focused home screen: fewer actions with clear hierarchy. */
+    .home-redesign { width:min(100%,760px); margin:auto; padding:clamp(28px,7vh,76px) 12px 36px; gap:30px; }
+    .home-hero { margin:0; padding:0 8px; text-align:left; }
+    .home-hero .home-kicker { margin:0 0 18px; }
+    .home-hero h1 { max-width:none; margin:0; text-align:left; font-size:clamp(32px,5vw,46px); line-height:1.08; letter-spacing:-.045em; }
+    .home-hero .home-subtitle { max-width:none; margin:12px 0 0; font-size:15px; line-height:1.55; color:var(--text-2); }
+    .home-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; width:100%; }
+    .home-action { display:flex; align-items:center; gap:13px; min-width:0; min-height:88px; padding:16px; text-align:left; border:1px solid var(--line); border-radius:17px; background:var(--surface); color:var(--text); transition:background .18s,border-color .18s,transform .18s; }
+    .home-action:hover { background:var(--surface-2); border-color:var(--accent); transform:translateY(-1px); }
+    .home-action-icon { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; border-radius:13px; background:var(--accent-soft); color:var(--accent); }
+    .home-action-icon .i { width:21px; height:21px; }
+    .home-action-copy { display:flex; flex:1; flex-direction:column; gap:4px; min-width:0; }
+    .home-action-copy b { font-size:14px; font-weight:700; }
+    .home-action-copy small { color:var(--text-3); font-size:12px; line-height:1.4; }
+    .home-action-arrow { color:var(--text-3); font-size:22px; line-height:1; }
+    @media(max-width:600px) {
+      .home-redesign { padding:clamp(30px,8vh,64px) 4px 26px; gap:24px; }
+      .home-hero { padding:0 5px; }
+      .home-hero .home-kicker { margin-bottom:15px; }
+      .home-hero h1 { font-size:clamp(30px,8.5vw,38px); }
+      .home-hero .home-subtitle { font-size:14px; }
+      .home-actions { grid-template-columns:minmax(0,1fr); gap:9px; }
+      .home-action { min-height:72px; padding:12px 14px; border-radius:14px; }
+      .home-action-icon { width:38px; height:38px; flex-basis:38px; }
+    }
+
+
+    /* Restore compact AI controls and keep guest status readable on phones. */
+    .ai-mode-menu { position:relative; flex:0 0 auto; }
+    .ai-mode-trigger { list-style:none; cursor:pointer; }
+    .ai-mode-trigger::-webkit-details-marker { display:none; }
+    .ai-mode-menu[open] .ai-mode-trigger { background:var(--surface-2); border-color:var(--line-strong); }
+    .ai-mode-panel { position:absolute; z-index:80; top:calc(100% + 10px); right:0; width:min(290px,calc(100vw - 24px)); padding:14px; border:1px solid var(--line); border-radius:17px; background:var(--surface-solid); box-shadow:0 18px 48px rgba(0,0,0,.32); }
+    .ai-mode-heading { margin:0 0 10px; color:var(--text); font-size:13px; font-weight:750; }
+    .ai-mode-panel .neptune-controls { display:flex !important; flex-direction:column; align-items:stretch; gap:9px; width:100%; min-width:0; padding:0; }
+    .ai-mode-panel .control-select { display:flex; flex-direction:column; align-items:stretch; gap:5px; width:100%; min-width:0; min-height:0; padding:9px 10px; }
+    .ai-mode-panel .control-select span { font-size:11px; color:var(--text-3); }
+    .ai-mode-panel .control-select select { width:100%; max-width:none; min-width:0; text-align:left; }
+    .ai-mode-panel .agent-toggle { width:100%; min-height:40px; }
+    .guest-pill-short { display:none; }
+    @media(max-width:600px) {
+      .topbar { gap:5px; padding-left:6px; padding-right:6px; }
+      .tb-left,.tb-right { gap:4px; min-width:0; }
+      .tb-left .brand { font-size:18px; gap:5px; }
+      .tb-left .brand .logo { width:27px; height:27px; }
+      .plan-pill { max-width:clamp(74px,24vw,118px); min-width:0; padding:7px 9px; gap:5px; font-size:12px; overflow:hidden; }
+      .plan-pill .guest-pill-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .guest-pill-full { display:none; }
+      .guest-pill-short { display:inline; }
+      .ai-mode-panel { top:calc(100% + 8px); }
+    }
+
+  
+    /* Keep AI mode controls in the sidebar, not the narrow mobile header. */
+    .sidebar-ai-controls { padding: 10px 14px 12px; border-bottom:1px solid var(--line); }
+    .sidebar-ai-controls .side-label { margin:0 0 8px; }
+    .sidebar-ai-controls .neptune-controls { display:flex !important; flex-direction:column; align-items:stretch; gap:8px; width:100%; min-width:0; padding:0; }
+    .sidebar-ai-controls .control-select { display:flex; flex-direction:column; align-items:stretch; gap:4px; min-height:0; width:100%; min-width:0; padding:8px 10px; }
+    .sidebar-ai-controls .control-select span { font-size:11px; color:var(--text-3); }
+    .sidebar-ai-controls .control-select select { width:100%; max-width:none; min-width:0; text-align:left; }
+    .sidebar-ai-controls .agent-toggle { width:100%; min-height:38px; }
+    .feed { min-height:0; }
+    .composer { flex:0 0 auto; position:relative; z-index:2; }
+    @media(max-width:820px) {
+      .sidebar-ai-controls { padding-left:12px; padding-right:12px; }
+      .feed { min-height:0; overflow-y:auto; }
+      .composer { flex-shrink:0; padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+    }
+
   </style>
 </head>
 <body>
@@ -1852,6 +2113,13 @@
     <svg class="splash-emblem" viewBox="0 0 36 36" role="presentation" aria-hidden="true"><use href="#logo"></use></svg>
   </div>
 </div>
+<script>
+  // Independent failsafe: the intro must never trap the app if the main boot script errors.
+  window.setTimeout(function () {
+    var splash = document.getElementById("splash");
+    if (splash) splash.classList.add("gone");
+  }, 4200);
+</script>
 
 <!-- ============================= AUTH ============================= -->
 <div class="overlay" id="authScreen">
@@ -1987,9 +2255,17 @@
       <button class="nav-btn" data-action="open-modal" data-id="galleryModal"><svg class="i"><use href="#i-gallery"/></svg>Gallery<span class="count" id="galleryCount">0</span></button>
       <button class="nav-btn" data-action="open-settings"><svg class="i"><use href="#i-settings"/></svg>Settings &amp; Memory</button>
     </div>
+    <div class="sidebar-ai-controls">
+      <div class="side-label">AI controls</div>
+      <div class="neptune-controls" id="neptuneControls">
+        <label class="control-select"><span>Response</span><select id="responseMode"><option value="automatic">Automatic</option><option value="quick">Quick</option><option value="balanced">Balanced</option><option value="deep">Deep Think</option></select></label>
+        <label class="control-select"><span>Specialist</span><select id="specialistMode"><option value="general">General</option><option value="scholar">Scholar</option><option value="developer">Developer</option><option value="researcher">Researcher</option><option value="creator">Creator</option><option value="analyst">Analyst</option><option value="business">Business</option></select></label>
+        <button type="button" class="agent-toggle" id="agentToggle" data-action="toggle-agent" aria-pressed="false">Agent Mode</button>
+      </div>
+    </div>
     <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="chatSearch" type="text" placeholder="Search chats" aria-label="Search chats" /></div>
-    <div class="side-label">Recent chats</div>
-    <div class="chat-list" id="chatList"></div>
+    <div class="side-label">Pinned chats</div><div class="chat-list pinned-list" id="pinnedChatList"></div>
+    <div class="side-label">Recent chats</div><div class="chat-list" id="chatList"></div>
     <div class="side-foot">
       <div class="theme-sw" role="group" aria-label="Theme">
         <button class="theme-btn" data-action="theme" data-pref="light"><svg class="i"><use href="#i-sun"/></svg>Light</button>
@@ -2045,9 +2321,9 @@
     <button class="row-item" data-action="toggle-think"><span class="ico"><svg class="i"><use href="#i-bulb"/></svg></span><span><b>Think harder</b><small>Slower, for tricky questions</small></span><span class="switch" id="swThink"></span></button>
     <p class="sheet-label">Create</p>
     <button class="row-item" data-action="create" data-mode="image"><span class="ico"><svg class="i"><use href="#i-gallery"/></svg></span><span><b>Create images</b><small>Describe it and Neptune draws it</small></span><span class="chip" data-cost="image">1</span></button>
-    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-video"/></svg></span><span><b>Create videos</b><small>Coming soon</small></span></button>
-    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-music"/></svg></span><span><b>Create music</b><small>Coming soon</small></span></button>
-    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-gif"/></svg></span><span><b>Create GIFs</b><small>Coming soon</small></span></button>
+    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-video"/></svg></span><span><b>Create videos</b><small>Media provider setup required</small></span></button>
+    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-music"/></svg></span><span><b>Create music</b><small>Media provider setup required</small></span></button>
+    <button class="row-item" type="button" disabled aria-disabled="true"><span class="ico"><svg class="i"><use href="#i-gif"/></svg></span><span><b>Create GIFs</b><small>Media provider setup required</small></span></button>
   </div>
 </div>
 
@@ -2122,12 +2398,32 @@
     <p class="sub">Manage what Neptune remembers about you, voice output, and your data.</p>
 
     <div class="set-tabs" role="tablist">
-      <button type="button" class="set-tab active" data-action="set-tab" data-tab="memory">Personal Intelligence</button>
-      <button type="button" class="set-tab" data-action="set-tab" data-tab="voice">Voice</button>
-      <button type="button" class="set-tab" data-action="set-tab" data-tab="data">Data &amp; Account</button>
+      <button type="button" class="set-tab active" data-action="set-tab" data-tab="general">General</button><button type="button" class="set-tab" data-action="set-tab" data-tab="account">Account</button><button type="button" class="set-tab" data-action="set-tab" data-tab="appearance">Appearance</button>
+      <button type="button" class="set-tab" data-action="set-tab" data-tab="memory">Memory</button><button type="button" class="set-tab" data-action="set-tab" data-tab="voice">Voice</button><button type="button" class="set-tab" data-action="set-tab" data-tab="data">Data &amp; Privacy</button>
     </div>
 
-    <div class="set-pane" data-pane="memory">
+    <div class="set-pane" data-pane="general"><div class="set-sec" style="margin-top:0;padding-top:0;border-top:none"><h3>AI behaviour</h3><p class="hint">Choose how Neptune approaches new conversations.</p>
+      <div class="field"><label for="settingsResponseMode">Default response mode</label><select class="input" id="settingsResponseMode"><option value="automatic">Automatic</option><option value="quick">Quick</option><option value="balanced">Balanced</option><option value="deep">Deep Think</option></select></div>
+      <div class="field"><label for="settingsSpecialistMode">Default specialist</label><select class="input" id="settingsSpecialistMode"><option value="general">General</option><option value="scholar">Scholar</option><option value="developer">Developer</option><option value="researcher">Researcher</option><option value="creator">Creator</option><option value="analyst">Analyst</option><option value="business">Business</option></select></div>
+      <div class="mem-toggle-row"><div><b>Agent Mode</b><small>Structured planning and research. External actions are not performed automatically.</small></div><button type="button" class="switch" id="settingsAgentToggle" data-action="toggle-agent" aria-label="Toggle Agent Mode"></button></div><button class="btn btn-primary" data-action="save-ai-preferences">Save AI preferences</button></div></div>
+    <div class="set-pane" data-pane="account" hidden>
+      <div class="set-sec" style="margin-top:0;padding-top:0;border-top:none">
+        <h3>Your Neptune account</h3>
+        <p class="hint">Your profile and account access for Neptune AI.</p>
+        <div class="account-profile-card">
+          <div class="avatar" id="settingsAvatar" aria-hidden="true">N</div>
+          <div class="account-profile-meta">
+            <b id="settingsAccountName">Guest</b>
+            <small id="settingsAccountEmail">Not signed in</small>
+            <small id="settingsAccountStatus">Guest access · Chat only</small>
+          </div>
+        </div>
+        <button type="button" class="btn btn-quiet" id="settingsAccountAction" data-action="account">Sign in</button>
+        <p class="hint" style="margin-top:10px">Neptune AI conversations and saved memories are kept separate from Neptune Wallet data. Signing out does not delete your account.</p>
+      </div>
+    </div>
+    <div class="set-pane" data-pane="appearance" hidden><div class="set-sec" style="margin-top:0;padding-top:0;border-top:none"><h3>Appearance</h3><p class="hint">Choose how Neptune looks on this device.</p><div class="theme-sw settings-theme" role="group" aria-label="Appearance theme"><button class="theme-btn" data-action="theme" data-pref="light">Light</button><button class="theme-btn" data-action="theme" data-pref="dark">Dark</button><button class="theme-btn" data-action="theme" data-pref="system">System</button></div></div></div>
+    <div class="set-pane" data-pane="memory" hidden>
       <div class="mem-toggle-row">
         <div>
           <b>Saved memory</b>
@@ -2169,7 +2465,7 @@
         <label for="voiceSelect" style="display:block;font-weight:600;font-size:13px;margin-bottom:7px">Choose a voice</label>
         <select id="voiceSelect" class="voice-select" aria-label="Choose Neptune voice"></select>
       </div>
-      <p class="hint" id="voiceUsage" role="status" aria-live="polite" aria-atomic="true" style="margin-top:10px">Your choice is saved on this device and used for Gemini voice previews, read-aloud and live voice chat. When you are signed in, Neptune will not silently switch to your phone’s unrelated voice if Gemini audio fails. Guests use the phone’s built-in voice. Voice requests are subject to a daily limit.</p>
+      <p class="hint" id="voiceUsage" role="status" aria-live="polite" aria-atomic="true" style="margin-top:10px">Your choice is saved on this device and used for Neptune voice previews, read-aloud and live voice chat. When you are signed in, Neptune will not silently switch to your phone’s unrelated voice if Neptune audio is unavailable. Guests use the phone’s built-in voice. Voice requests are subject to a daily limit.</p>
     </div>
 
     <div class="set-pane" data-pane="data" hidden>
@@ -2218,6 +2514,7 @@
   let session = null;
   let me = Object.assign({}, DEFAULT_ME);
   let activeMode = "chat";
+  let assistantMode = "automatic", specialistMode = "general", agentMode = false, pinnedChatIds = [];
   let isGenerating = false;
   let authView = "signin";
   let pendingEmail = "";
@@ -2235,7 +2532,8 @@
   const ACCOUNT_STORAGE_KEYS = [
     "neptune_workspaces", "neptune_active_ws", "neptune_custom_instructions",
     "neptune_memory_on", "neptune_voice_gender", "neptune_voice_name",
-    "neptune_memories", "neptune_chats", "neptune_gallery", "neptune_active_chat"
+    "neptune_memories", "neptune_chats", "neptune_gallery", "neptune_active_chat",
+    "neptune_ai_mode", "neptune_specialist", "neptune_agent_mode", "neptune_pinned_chats"
   ];
   let activeStorageUserId = null;
   const accountStorageKey = (key, userId) => "neptune_user_" + encodeURIComponent(userId) + "_" + key;
@@ -2263,6 +2561,8 @@
     put("neptune_chats", JSON.stringify(chats));
     put("neptune_gallery", JSON.stringify(gallery));
     put("neptune_active_chat", activeChatId || "");
+    put("neptune_ai_mode", assistantMode); put("neptune_specialist", specialistMode);
+    put("neptune_agent_mode", agentMode ? "1" : "0"); put("neptune_pinned_chats", JSON.stringify(pinnedChatIds));
   }
   function loadAccountState(userId) {
     activeStorageUserId = userId || "guest";
@@ -2296,6 +2596,10 @@
     gallery = readJSONFrom(get("neptune_gallery", null), []);
     if (!Array.isArray(gallery)) gallery = [];
     activeChatId = get("neptune_active_chat", "") || null;
+    assistantMode = ["automatic","quick","balanced","deep"].includes(get("neptune_ai_mode","automatic")) ? get("neptune_ai_mode","automatic") : "automatic";
+    specialistMode = ["general","scholar","developer","researcher","creator","analyst","business"].includes(get("neptune_specialist","general")) ? get("neptune_specialist","general") : "general";
+    agentMode = get("neptune_agent_mode","0") === "1";
+    pinnedChatIds = readJSONFrom(get("neptune_pinned_chats",null),[]); if (!Array.isArray(pinnedChatIds)) pinnedChatIds = [];
     if (activeChatId && !chats.some((c) => c.id === activeChatId)) activeChatId = chats[0] ? chats[0].id : null;
   }
   const readJSONFrom = (raw, fallback) => { try { return raw === null ? fallback : (JSON.parse(raw) || fallback); } catch (e) { return fallback; } };
@@ -2395,13 +2699,18 @@
     const pill = $("planPill");
     let cls = "plan-pill", html;
     if (!me.signedIn) {
-      html = icon("sparkles") + "<span>Guest · Chat only</span>";
+      html = icon("sparkles") + '<span class="guest-pill-label"><span class="guest-pill-full">Guest · Chat only</span><span class="guest-pill-short">Guest</span></span>';
     } else {
       const lowest = Math.min.apply(null, Object.values(me.costs));
       if (me.credits < lowest) cls += " low";
       html = icon("coin") + "<span>" + me.credits + (me.credits === 1 ? " credit" : " credits") + "</span>";
     }
     pill.className = cls;
+    const accessLabel = me.signedIn
+      ? me.credits + (me.credits === 1 ? " credit remaining." : " credits remaining.") + " Open plans and account options."
+      : "Guest access. Chats are temporary and are not saved. Sign in to save chat history and create images.";
+    pill.setAttribute("aria-label", accessLabel);
+    pill.title = accessLabel;
     pill.innerHTML = html;
     if (lastCredits !== null && me.signedIn && me.credits !== lastCredits) {
       pill.classList.add("pop");
@@ -2428,8 +2737,13 @@
     $("avatar").parentElement.parentElement.classList.toggle("signed-in", !!user);
     $("accName").textContent = name;
     $("accBtn").textContent = user ? "Sign out" : "Sign in";
-    let sub = user ? me.credits + (me.credits === 1 ? " credit" : " credits") : "Chat only";
+    let sub = user ? me.credits + (me.credits === 1 ? " credit" : " credits") : "Temporary chat";
     $("accSub").textContent = sub;
+    if ($("settingsAvatar")) $("settingsAvatar").textContent = name.charAt(0).toUpperCase();
+    if ($("settingsAccountName")) $("settingsAccountName").textContent = name;
+    if ($("settingsAccountEmail")) $("settingsAccountEmail").textContent = user && user.email ? user.email : "Not signed in";
+    if ($("settingsAccountStatus")) $("settingsAccountStatus").textContent = user ? "Signed in · " + (me.plan || "free") + " plan" : "Guest access · Temporary chats";
+    if ($("settingsAccountAction")) $("settingsAccountAction").textContent = user ? "Sign out" : "Sign in";
   }
 
   // ==========================================================================
@@ -2980,6 +3294,10 @@
     if (ws && ws.prompt) parts.push("Workspace (" + ws.name + "): " + ws.prompt);
     if (memoryEnabled && savedMemories.length) parts.push("Saved user memories:\n- " + savedMemories.join("\n- "));
     if (customInstructions) parts.push("User preferences: " + customInstructions);
+    const personas={scholar:"Teach accurately, define concepts, show calculations when useful, and include knowledge checks.",developer:"Prioritize secure maintainable code, accessibility, edge cases, and tests.",researcher:"Compare evidence, cite sources, flag uncertainty, and separate findings from assumptions.",creator:"Produce original creative concepts and polished natural writing.",analyst:"Use evidence, assumptions, comparisons, and clear conclusions.",business:"Focus on strategy, customers, operations, risks, and measurable outcomes."};
+    if(specialistMode!=="general"&&personas[specialistMode])parts.push("Specialist role: "+specialistMode+". "+personas[specialistMode]);
+    parts.push("Response mode: "+({automatic:"Match depth to task difficulty.",quick:"Be concise and direct.",balanced:"Give practical explanations.",deep:"Examine assumptions, alternatives, calculations, and edge cases carefully."}[assistantMode]||"Match depth to task difficulty."));
+    if(agentMode)parts.push("Agent Mode: Break complex requests into steps, perform available research and reasoning, verify claims, and never claim external actions unless confirmed.");
     return parts.join("\n");
   }
 
@@ -3033,6 +3351,8 @@
 
   function deleteChat(id) {
     chats = chats.filter((c) => c.id !== id);
+    pinnedChatIds = pinnedChatIds.filter((chatId) => chatId !== id);
+    accountSet("neptune_pinned_chats", JSON.stringify(pinnedChatIds));
     if (activeChatId === id) activeChatId = chats[0] ? chats[0].id : null;
     saveChats();
     deleteCloudChat(id);
@@ -3040,24 +3360,14 @@
   }
 
   function renderChatList() {
-    if (!session || !session.user) {
-      $("chatList").innerHTML = '<div class="empty-note">Guest chats are temporary. Sign in to save and revisit your chat history.</div>';
-      return;
-    }
-    const q = ($("chatSearch").value || "").toLowerCase();
-    const list = chats.filter((c) => {
-      if (c.workspaceId && c.workspaceId !== activeWorkspaceId) return false;
-      const title = String(c.title || "Untitled chat").toLowerCase();
-      const body = (Array.isArray(c.messages) ? c.messages : []).map((m) => String(m.text || "")).join(" ").toLowerCase();
-      return !q || title.includes(q) || body.includes(q);
-    });
-    $("chatList").innerHTML = list.length
-      ? list.map((c) =>
-          '<div class="chat-item' + (c.id === activeChatId ? " active" : "") + '" data-action="switch-chat" data-id="' + escapeHtml(c.id) + '">' +
-          "<span>" + escapeHtml(c.title) + "</span>" +
-          '<button class="chat-del" data-action="delete-chat" data-id="' + escapeHtml(c.id) + '" aria-label="Delete chat">' + icon("trash") + "</button></div>"
-        ).join("")
-      : '<div class="empty-note">' + (q ? "No chats or messages match your search." : "Your chats will show up here.") + "</div>";
+    const pinnedEl=$("pinnedChatList");
+    if(!session||!session.user){$("chatList").innerHTML='<div class="empty-note">Guest chats are temporary. Sign in to save and revisit your chat history.</div>';if(pinnedEl)pinnedEl.innerHTML="";return;}
+    const q=($("chatSearch").value||"").toLowerCase();
+    const list=chats.filter(c=>{if(c.workspaceId&&c.workspaceId!==activeWorkspaceId)return false;const title=String(c.title||"Untitled chat").toLowerCase();const body=(Array.isArray(c.messages)?c.messages:[]).map(m=>String(m.text||"")).join(" ").toLowerCase();return !q||title.includes(q)||body.includes(q);});
+    const item=c=>'<div class="chat-item'+(c.id===activeChatId?" active":"")+'" data-action="switch-chat" data-id="'+escapeHtml(c.id)+'"><span>'+escapeHtml(c.title||"Untitled chat")+'</span><button class="chat-pin'+(pinnedChatIds.includes(c.id)?" active":"")+'" data-action="pin-chat" data-id="'+escapeHtml(c.id)+'" aria-label="'+(pinnedChatIds.includes(c.id)?"Unpin chat":"Pin chat")+'">★</button><button class="chat-del" data-action="delete-chat" data-id="'+escapeHtml(c.id)+'" aria-label="Delete chat">'+icon("trash")+"</button></div>";
+    const pinned=list.filter(c=>pinnedChatIds.includes(c.id)),recent=list.filter(c=>!pinnedChatIds.includes(c.id));
+    if(pinnedEl)pinnedEl.innerHTML=pinned.map(item).join("")||'<div class="empty-note">'+(q?"No pinned chats match.":"Pin important chats to keep them here.")+"</div>";
+    $("chatList").innerHTML=recent.map(item).join("")||'<div class="empty-note">'+(q?"No chats or messages match your search.":"Your recent chats will show up here.")+"</div>";
   }
 
   // ==========================================================================
@@ -3078,18 +3388,12 @@
   function homeHtml() {
     const name = firstName();
     const hello = name ? "Hi " + escapeHtml(name) + ", let\u2019s get into it" : "Hi, let\u2019s get into it";
-    const row = (ico, label, kind) => {
-      const ready = ["voice", "image", "write"].includes(kind);
-      const suffix = ready ? ' data-action="suggest" data-kind="' + kind + '"' : ' disabled title="Coming soon"';
-      return '<button class="sg"' + suffix + '>' + icon(ico) + "<span>" + label + (ready ? "" : " · Coming soon") + "</span></button>";
-    };
+    const row = (ico, label, kind) =>
+      '<button class="sg" data-action="suggest" data-kind="' + kind + '">' + icon(ico) + "<span>" + label + "</span></button>";
     return '<div class="home"><div class="home-top"><svg class="logo"><use href="#logo"/></svg><div class="home-kicker">' + icon("sparkles") + ' YOUR CREATIVE WORKSPACE</div><h1>' + hello + "</h1><p class=\"home-subtitle\">Think clearly. Create boldly. Bring your ideas to life with Neptune.</p></div>" +
       '<div class="suggest">' +
       row("headphones", "Start a voice chat", "voice") +
       row("gallery", "Create an image", "image") +
-      row("music", "Compose a track", "music") +
-      row("video", "Create a video", "video") +
-      row("gif", "Make an animated GIF", "gif") +
       row("pencil", "Write or edit", "write") +
       "</div></div>";
   }
@@ -3129,8 +3433,6 @@
     const sources = (m.sources && m.sources.length)
       ? '<div class="sources">' + m.sources.map((s) => '<a href="' + escapeHtml(s.uri) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(s.title || s.uri) + "</a>").join("") + "</div>"
       : "";
-    const provider = m.provider === "openai" ? "OpenAI fallback" : (m.provider === "gemini" ? "Gemini" : "");
-    const providerTag = provider ? '<div class="provider-tag">' + provider + "</div>" : "";
     const notice = m.notice ? '<div class="notice">' + escapeHtml(m.notice) + "</div>" : "";
     const actions = m.mediaUrl
       ? '<div class="msg-actions"><button data-action="regen-msg" data-i="' + i + '" aria-label="Regenerate" title="Regenerate">' + icon("refresh") + '</button></div>'
@@ -3142,7 +3444,7 @@
         '<button class="' + (m.feedback === "down" ? "on" : "") + '" data-action="rate-msg" data-v="down" data-i="' + i + '" aria-label="Bad response" title="Bad response">' + icon("thumbdown") + '</button>' +
         '</div>';
 
-    return '<div class="msg assistant"><div class="bubble">' + providerTag + renderMarkdown(m.text) + media + sources + notice + actions + "</div></div>";
+    return '<div class="msg assistant"><div class="bubble">' + renderMarkdown(m.text) + media + sources + notice + actions + "</div></div>";
   }
 
   function renderMessages() {
@@ -3327,7 +3629,9 @@
     const typed = input.value.trim();
     const files = attachments.slice();
     if (!typed && !files.length) return;
-    const mode = activeMode;
+    let mode = activeMode;
+    const imageIntent=mode==="chat"&&/\b(create|generate|draw|make|design|produce)\b[\s\S]{0,80}\b(image|picture|illustration|artwork|wallpaper|logo)\b/i.test(typed);
+    if(imageIntent){mode="image";setMode("image");}
 
     if (mode !== "chat") {
       if (!me.signedIn) { openAuth("signup", "Create a free account to generate " + NOUN[mode] + "."); return; }
@@ -3363,8 +3667,9 @@
           prompt, mode, history,
           systemPrompt: mode === "chat" ? buildSystemPrompt() : "",
           attachments: files.map((a) => (a.kind === "text" ? { name: a.name, text: a.text } : { name: a.name, mime: a.mime, data: a.data })),
-          search: useSearch && mode === "chat",
-          think: useThink && mode === "chat",
+          search: (useSearch||agentMode)&&mode==="chat",
+          think: (useThink||assistantMode==="deep")&&mode==="chat",
+          assistantMode, specialist:specialistMode, agentMode,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -3379,7 +3684,7 @@
         chat.messages.push({
           role: "assistant", text: data.text || "", mediaType: data.mediaType || data.type, mediaUrl: data.mediaUrl || null,
           mediaPath: data.mediaPath || null,
-          sources: data.sources || [], notice: data.notice || "", provider: data.provider || "",
+          sources: data.sources || [], notice: data.notice || "",
         });
         if (data.mediaUrl && (data.type === "image" || data.type === "gif")) {
           gallery.unshift({ url: data.mediaUrl, path: data.mediaPath || null, prompt });
@@ -3393,6 +3698,7 @@
     } finally {
       isGenerating = false;
       $("actionBtn").disabled = false;
+      if(mode!=="chat")setMode("chat");
       announceGenerationStatus("Neptune has finished responding.");
       saveChats(); renderMessages();
     }
@@ -3468,10 +3774,16 @@
       : '<div class="empty-note">No saved memories yet. Add details Neptune should remember across chats.</div>';
   }
 
+  function renderNeptuneControls(){
+    if($("responseMode"))$("responseMode").value=assistantMode;if($("specialistMode"))$("specialistMode").value=specialistMode;
+    if($("settingsResponseMode"))$("settingsResponseMode").value=assistantMode;if($("settingsSpecialistMode"))$("settingsSpecialistMode").value=specialistMode;
+    if($("agentToggle"))$("agentToggle").setAttribute("aria-pressed",agentMode?"true":"false");if($("settingsAgentToggle"))$("settingsAgentToggle").classList.toggle("on",agentMode);
+  }
   function openSettings() {
     $("customInstrInput").value = customInstructions;
-    renderVoiceSettings();
+    renderNeptuneControls(); renderVoiceSettings();
     $("deleteAccSec").hidden = !session;
+    renderAccount();
     renderMemories();
     openModal("settingsModal");
   }
@@ -3501,6 +3813,8 @@
     if (!confirm("Delete all local chats across all workspaces?")) return;
     chats = [];
     activeChatId = null;
+    pinnedChatIds = [];
+    accountSet("neptune_pinned_chats", "[]");
     saveChats();
     renderMessages();
     closeModal("settingsModal");
@@ -3554,7 +3868,7 @@
   }
 
   // ==========================================================================
-  // SPEAKING: Gemini voice first, the phone's own voice as backup
+  // SPEAKING: Neptune voice, the phone's own voice as backup
   // ==========================================================================
   let playCtx = null;
   let currentSource = null;
@@ -3634,8 +3948,8 @@
     $("voiceCurrentDescription").textContent = "Selected voice for read-aloud and live voice chat.";
     const usage = $("voiceUsage");
     if (usage) usage.textContent = voiceRemaining === null
-      ? "Your choice is saved on this device and used for Gemini voice previews, read-aloud and live voice chat. When signed in, Neptune will not switch to your phone’s unrelated voice if Gemini audio fails. Guests use the phone’s built-in voice. Voice requests have a daily limit."
-      : "Your selected " + voiceGender + " Gemini voice is active. " + voiceRemaining + " voice requests remaining today. Your choice is saved on this device.";
+      ? "Your choice is saved on this device and used for Neptune voice previews, read-aloud and live voice chat. When signed in, Neptune will not switch to your phone’s unrelated voice if Neptune audio is unavailable. Guests use the phone’s built-in voice. Voice requests have a daily limit."
+      : "Your selected " + voiceGender + " Neptune voice is active. " + voiceRemaining + " voice requests remaining today. Your choice is saved on this device.";
   }
 
   function setVoiceGender(gender) {
@@ -3709,7 +4023,7 @@
   }
 
   // ==========================================================================
-  // LISTENING: a small recorder that makes 16 kHz WAV for Gemini
+  // LISTENING: a small recorder that makes 16 kHz WAV for Neptune voice
   // ==========================================================================
   function encodeWav(chunks, inRate) {
     let total = 0;
@@ -3982,8 +4296,8 @@
           if (data.noSpeech) continue;
           saveTurn(data.heard, data.reply);
           if (!data.audio) {
-            setVoiceState("error", "Neptune couldn't generate the selected Gemini voice. Check your connection and try again.");
-            toast(data.ttsError || "The selected Gemini voice could not be generated. No phone-voice fallback was used.", "error");
+            setVoiceState("error", "Neptune couldn't generate the selected Neptune voice. Check your connection and try again.");
+            toast(data.ttsError || "The selected Neptune voice could not be generated. No phone-voice fallback was used.", "error");
             await sleep(1800);
             continue;
           }
@@ -4073,7 +4387,8 @@
   }
 
   function suggest(kind) {
-    if (kind === "voice") openVoice();
+    if (kind === "chat") createNewChat();
+    else if (kind === "voice") openVoice();
     else if (["image", "music", "video", "gif"].includes(kind)) selectMode(kind);
     else {
       const input = $("promptInput");
@@ -4100,6 +4415,9 @@
     account: () => (session ? signOut() : openAuth("signin")),
     "switch-chat": (el) => switchChat(el.dataset.id),
     "delete-chat": (el) => deleteChat(el.dataset.id),
+    "pin-chat": (el,e)=>{e.stopPropagation();const id=el.dataset.id;pinnedChatIds=pinnedChatIds.includes(id)?pinnedChatIds.filter(x=>x!==id):[id,...pinnedChatIds].slice(0,30);accountSet("neptune_pinned_chats",JSON.stringify(pinnedChatIds));persistAccountState(activeStorageUserId);renderChatList();},
+    "toggle-agent":()=>{agentMode=!agentMode;accountSet("neptune_agent_mode",agentMode?"1":"0");renderNeptuneControls();toast(agentMode?"Agent Mode enabled.":"Agent Mode disabled.","");},
+    "save-ai-preferences":()=>{assistantMode=$("settingsResponseMode").value;specialistMode=$("settingsSpecialistMode").value;accountSet("neptune_ai_mode",assistantMode);accountSet("neptune_specialist",specialistMode);accountSet("neptune_agent_mode",agentMode?"1":"0");renderNeptuneControls();toast("AI preferences saved.","ok");},
     suggest: (el) => suggest(el.dataset.kind),
 
     "open-sheet": openSheet,
@@ -4294,6 +4612,12 @@
     if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(hover: hover)").matches) { e.preventDefault(); sendMessage(); }
   });
   $("chatSearch").addEventListener("input", renderChatList);
+  // AI controls live in the sidebar. Keep these listeners optional so a future
+  // layout change cannot abort application startup and leave the splash visible.
+  const responseModeControl = $("responseMode");
+  if (responseModeControl) responseModeControl.addEventListener("change", e => { assistantMode = e.target.value; accountSet("neptune_ai_mode", assistantMode); renderNeptuneControls(); });
+  const specialistModeControl = $("specialistMode");
+  if (specialistModeControl) specialistModeControl.addEventListener("change", e => { specialistMode = e.target.value; accountSet("neptune_specialist", specialistMode); renderNeptuneControls(); });
   $("memNewInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); const add = document.querySelector("[data-action=add-memory]"); if (add) add.click(); }
   });
@@ -4349,7 +4673,7 @@
           migrateGuestConversation(nextUserId);
         }
         loadAccountState(nextUserId);
-        renderWorkspaces(); renderChatList(); renderMessages(); renderGallery(); renderVoiceSettings();
+        renderWorkspaces(); renderChatList(); renderMessages(); renderGallery(); renderVoiceSettings(); renderNeptuneControls();
       }
       session = nextSession;
       if (event === "SIGNED_OUT") {
@@ -4403,7 +4727,7 @@
     } else {
       loadAccountState(null);
     }
-    renderWorkspaces(); renderChatList(); renderMessages(); renderGallery(); renderCosts(); renderChips(); renderVoiceSettings();
+    renderWorkspaces(); renderChatList(); renderMessages(); renderGallery(); renderCosts(); renderChips(); renderVoiceSettings(); renderNeptuneControls();
 
     await refreshMe();
     if (session && session.user) {
